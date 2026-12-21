@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - run: cargo test --workspace
+      - run: cargo test --workspace --release
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo doc --workspace --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - run: cargo build --release --examples
+
+  msrv:
+    # The libraries must build on the declared rust-version; tests may use
+    # newer standard-library helpers.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.75
+      - run: cargo build --workspace --lib
+
+  bindings:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        java: ["11", "17", "21"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - run: cargo build --release -p sfcurve-ffi
+      - name: Python
+        run: python -m unittest discover -s bindings/python/tests -v
+      - name: Java
+        run: |
+          javac --release 11 -d bindings/java/out $(find bindings/java/src -name '*.java')
+          java -Xcheck:jni -Djava.library.path=target/release -cp bindings/java/out org.eichelberger.sfcurve.CurveTest

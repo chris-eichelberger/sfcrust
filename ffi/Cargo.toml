@@ -1,0 +1,14 @@
+[package]
+name = "sfcurve-ffi"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.75"
+license = "Apache-2.0"
+description = "C ABI and JNI bindings for sfcurve, behind a composition spec language."
+
+[lib]
+name = "sfcurve_ffi"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+sfcurve = { path = ".." }

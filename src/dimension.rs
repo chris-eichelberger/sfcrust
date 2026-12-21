@@ -1,0 +1,420 @@
+//! User-space dimensions: continuous intervals discretized into ordinal cells.
+
+use crate::error::{Result, SfcError};
+
+/// A named interval `[min, max]` split into any number of equal cells.
+///
+/// The cardinality need not be a power of two. The value `max` belongs to the
+/// last cell.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Dimension {
+    name: String,
+    min: f64,
+    max: f64,
+    cells: u64,
+}
+
+/// A float as an unsigned key in value order (for non-NaN floats), so that
+/// adjacent keys are adjacent floats.
+fn key(f: f64) -> u64 {
+    let bits = f.to_bits();
+    if f.is_sign_negative() {
+        !bits
+    } else {
+        bits | (1 << 63)
+    }
+}
+
+fn unkey(k: u64) -> f64 {
+    f64::from_bits(if k >> 63 == 1 { k & !(1 << 63) } else { !k })
+}
+
+impl Dimension {
+    /// Largest supported precision: beyond the 52-bit `f64` mantissa, extra
+    /// cells cannot be distinguished. In practice the usable precision is
+    /// lower when the bounds are far from zero: once a cell is only a few ulps
+    /// of its values wide, cell centres may round into a neighbouring cell.
+    pub const MAX_BITS: u32 = 52;
+
+    /// Largest supported cardinality, `2^MAX_BITS`.
+    pub const MAX_CELLS: u64 = 1 << Self::MAX_BITS;
+
+    /// Creates a dimension of `2^bits` cells.
+    pub fn new(name: impl Into<String>, min: f64, max: f64, bits: u32) -> Result<Self> {
+        let name = name.into();
+        if bits == 0 || bits > Self::MAX_BITS {
+            return Err(SfcError::InvalidDimension(format!(
+                "'{name}' needs 1..={} bits, got {bits}",
+                Self::MAX_BITS
+            )));
+        }
+        Self::with_cells(name, min, max, 1 << bits)
+    }
+
+    /// Creates a dimension of `cells` cells, any cardinality from 2 to
+    /// [`MAX_CELLS`](Self::MAX_CELLS).
+    pub fn with_cells(name: impl Into<String>, min: f64, max: f64, cells: u64) -> Result<Self> {
+        let name = name.into();
+        if !(min.is_finite() && max.is_finite() && min < max) {
+            return Err(SfcError::InvalidDimension(format!(
+                "'{name}' needs finite bounds with min < max, got [{min}, {max}]"
+            )));
+        }
+        if !(2..=Self::MAX_CELLS).contains(&cells) {
+            return Err(SfcError::InvalidDimension(format!(
+                "'{name}' needs 2..={} cells, got {cells}",
+                Self::MAX_CELLS
+            )));
+        }
+        Ok(Self { name, min, max, cells })
+    }
+
+    /// Longitude in degrees, `[-180, 180]`.
+    pub fn longitude(bits: u32) -> Result<Self> {
+        Self::new("lon", -180.0, 180.0, bits)
+    }
+
+    /// Latitude in degrees, `[-90, 90]`.
+    pub fn latitude(bits: u32) -> Result<Self> {
+        Self::new("lat", -90.0, 90.0, bits)
+    }
+
+    /// Name.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Lower bound.
+    pub fn min(&self) -> f64 {
+        self.min
+    }
+
+    /// Upper bound.
+    pub fn max(&self) -> f64 {
+        self.max
+    }
+
+    /// Bits of precision, when the cardinality is a power of two.
+    pub fn bits(&self) -> Option<u32> {
+        self.cells.is_power_of_two().then(|| self.cells.trailing_zeros())
+    }
+
+    /// Number of cells.
+    pub fn cells(&self) -> u64 {
+        self.cells
+    }
+
+    /// Width of one cell.
+    pub fn cell_width(&self) -> f64 {
+        (self.max - self.min) / self.cells() as f64
+    }
+
+    /// The ordinal of the cell holding `value`; an error outside the bounds.
+    pub fn ordinal(&self, value: f64) -> Result<u64> {
+        if !(self.min..=self.max).contains(&value) {
+            return Err(SfcError::ValueOutOfBounds {
+                dimension: self.name.clone(),
+                value,
+                min: self.min,
+                max: self.max,
+            });
+        }
+        Ok(self.scale(value))
+    }
+
+    /// Like [`ordinal`](Self::ordinal), but clamps out-of-bounds values to
+    /// the nearest cell. NaN maps to cell 0.
+    pub fn ordinal_lenient(&self, value: f64) -> u64 {
+        if value.is_nan() {
+            0
+        } else {
+            self.scale(value.clamp(self.min, self.max))
+        }
+    }
+
+    /// The midpoint of a cell. Ordinals past the last cell are clamped.
+    pub fn value(&self, ordinal: u64) -> f64 {
+        let (lo, hi) = self.cell(ordinal);
+        lo + (hi - lo) / 2.0
+    }
+
+    /// The bounds of a cell: its first value, and the first value of the
+    /// next cell (or the upper bound for the last cell). Ordinals past the
+    /// last cell are clamped. Both are exact for [`ordinal`](Self::ordinal):
+    /// a value maps to the cell iff it lies in `[lo, hi)`, or `[lo, max]` for
+    /// the last cell.
+    pub fn cell(&self, ordinal: u64) -> (f64, f64) {
+        let o = ordinal.min(self.cells() - 1);
+        let hi = if o == self.cells() - 1 { self.max } else { self.first_value(o + 1) };
+        (self.first_value(o), hi)
+    }
+
+    /// The smallest value in bounds that maps to cell `o` or later, found by
+    /// binary search over the floats between the bounds, so it is exact for
+    /// [`ordinal`](Self::ordinal) however far rounding moved the arithmetic
+    /// edge `min + o * width`.
+    fn first_value(&self, o: u64) -> f64 {
+        if o == 0 {
+            return self.min;
+        }
+        // Binary search on ordered keys is binary search on values, at most
+        // 64 steps.
+        let (mut lo, mut hi) = (key(self.min), key(self.max));
+        // Invariant: scale(unkey(lo)) < o <= scale(unkey(hi)).
+        while hi - lo > 1 {
+            let mid = lo + (hi - lo) / 2;
+            if self.scale(unkey(mid)) >= o {
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+        unkey(hi)
+    }
+
+    /// The largest value in bounds that maps to cell `o`.
+    fn last_value(&self, o: u64) -> f64 {
+        if o >= self.cells() - 1 {
+            self.max
+        } else {
+            unkey(key(self.first_value(o + 1)) - 1)
+        }
+    }
+
+    /// The ordinal interval of cells that intersect `[lo, hi]`, clamped to the
+    /// bounds; `None` if the interval misses the dimension entirely.
+    pub fn ordinal_interval(&self, lo: f64, hi: f64) -> Result<Option<(u64, u64)>> {
+        if lo.is_nan() || hi.is_nan() || lo > hi {
+            return Err(SfcError::InvalidQuery(format!(
+                "interval [{lo}, {hi}] for dimension '{}' is empty or NaN",
+                self.name
+            )));
+        }
+        if hi < self.min || lo > self.max {
+            return Ok(None);
+        }
+        Ok(Some((self.scale(lo.max(self.min)), self.scale(hi.min(self.max)))))
+    }
+
+    /// The ordinal interval of cells lying wholly inside `[lo, hi]`; `None`
+    /// if no cell does. A subset of [`ordinal_interval`](Self::ordinal_interval).
+    pub fn inner_interval(&self, lo: f64, hi: f64) -> Result<Option<(u64, u64)>> {
+        let Some((mut a, mut b)) = self.ordinal_interval(lo, hi)? else {
+            return Ok(None);
+        };
+        // A cell is wholly inside when every value that maps to it does:
+        // decided on the exact first and last such values, not on the
+        // arithmetic edges, which can be a rounding step off.
+        while a <= b && self.first_value(a) < lo {
+            a += 1;
+        }
+        while a <= b && self.last_value(b) > hi {
+            if b == 0 {
+                return Ok(None);
+            }
+            b -= 1;
+        }
+        Ok((a <= b).then_some((a, b)))
+    }
+
+    /// The cells user-space containment may certify for `[lo, hi]`: those
+    /// wholly inside it, less the first and last cells of the dimension.
+    /// Lenient indexing clamps out-of-bounds values (and NaN, into the first)
+    /// into the edge cells, so a record there may lie outside any query.
+    pub fn certain_interval(&self, lo: f64, hi: f64) -> Result<Option<(u64, u64)>> {
+        let last = self.cells() - 1;
+        Ok(self.inner_interval(lo, hi)?.and_then(|(a, b)| {
+            let (a, b) = (a.max(1), b.min(last - 1));
+            (a <= b).then_some((a, b))
+        }))
+    }
+
+    fn scale(&self, value: f64) -> u64 {
+        let cells = self.cells() as f64;
+        // Multiplying before dividing keeps edges that are exact in decimal,
+        // such as 3.0 on [0, 7] with 7 cells, exact here too.
+        let x = ((value - self.min) * cells / (self.max - self.min)).floor();
+        if x <= 0.0 {
+            0
+        } else if x >= cells {
+            self.cells() - 1
+        } else {
+            x as u64
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testkit::SplitMix64;
+
+    #[test]
+    fn construction_is_validated() {
+        assert!(Dimension::new("x", 1.0, 1.0, 4).is_err());
+        assert!(Dimension::new("x", 0.0, f64::INFINITY, 4).is_err());
+        assert!(Dimension::new("x", f64::NAN, 1.0, 4).is_err());
+        assert!(Dimension::new("x", 0.0, 1.0, 0).is_err());
+        assert!(Dimension::new("x", 0.0, 1.0, Dimension::MAX_BITS + 1).is_err());
+        let d = Dimension::longitude(8).unwrap();
+        assert_eq!((d.name(), d.min(), d.max(), d.bits(), d.cells()), ("lon", -180.0, 180.0, Some(8), 256));
+        assert_eq!(Dimension::latitude(1).unwrap().cell_width(), 90.0);
+    }
+
+    #[test]
+    fn any_cardinality() {
+        let d = Dimension::with_cells("week", 0.0, 7.0, 7).unwrap();
+        assert_eq!((d.cells(), d.bits()), (7, None));
+        assert_eq!(d.ordinal(0.5).unwrap(), 0);
+        assert_eq!(d.ordinal(6.99).unwrap(), 6);
+        assert_eq!(d.ordinal(7.0).unwrap(), 6);
+        assert_eq!(d.cell(3), (3.0, 4.0));
+        assert_eq!(d.ordinal_interval(2.5, 4.5).unwrap(), Some((2, 4)));
+        assert!(Dimension::with_cells("x", 0.0, 1.0, 1).is_err());
+        assert!(Dimension::with_cells("x", 0.0, 1.0, Dimension::MAX_CELLS + 1).is_err());
+        let peano = Dimension::with_cells("x", 0.0, 1.0, 3u64.pow(10)).unwrap();
+        assert_eq!(peano.ordinal(1.0).unwrap(), 3u64.pow(10) - 1);
+    }
+
+    #[test]
+    fn ordinals_at_edges() {
+        let d = Dimension::new("x", 0.0, 8.0, 3).unwrap();
+        assert_eq!(d.ordinal(0.0).unwrap(), 0);
+        assert_eq!(d.ordinal(0.999).unwrap(), 0);
+        assert_eq!(d.ordinal(1.0).unwrap(), 1);
+        assert_eq!(d.ordinal(7.999).unwrap(), 7);
+        assert_eq!(d.ordinal(8.0).unwrap(), 7);
+        assert!(d.ordinal(-0.1).is_err());
+        assert!(d.ordinal(8.1).is_err());
+        assert!(d.ordinal(f64::NAN).is_err());
+    }
+
+    #[test]
+    fn lenient_ordinals_clamp() {
+        let d = Dimension::new("x", 0.0, 8.0, 3).unwrap();
+        assert_eq!(d.ordinal_lenient(-5.0), 0);
+        assert_eq!(d.ordinal_lenient(50.0), 7);
+        assert_eq!(d.ordinal_lenient(f64::NAN), 0);
+        assert_eq!(d.ordinal_lenient(3.5), 3);
+    }
+
+    #[test]
+    fn cells_and_values() {
+        let d = Dimension::new("x", -4.0, 4.0, 2).unwrap();
+        assert_eq!(d.cell(0), (-4.0, -2.0));
+        // Floats just below 2.0 already map to cell 3: adding the lower bound
+        // rounds them up to exactly 6.0. Cell edges are exact, not arithmetic.
+        let (lo, hi) = d.cell(3);
+        assert!(lo < 2.0 && hi == 4.0);
+        assert_eq!((d.scale(lo), d.scale(lo.next_down())), (3, 2));
+        assert_eq!(d.cell(99), d.cell(3));
+        assert_eq!(d.value(1), -1.0);
+    }
+
+    #[test]
+    fn values_round_trip_through_their_cell() {
+        let mut rng = SplitMix64::new(7);
+        for bits in [1, 5, 13, 31, 52] {
+            let d = Dimension::new("t", -1234.5, 98765.25, bits).unwrap();
+            for _ in 0..500 {
+                let v = d.min() + rng.unit() * (d.max() - d.min());
+                let o = d.ordinal(v).unwrap();
+                let (lo, hi) = d.cell(o);
+                let eps = d.cell_width() * 1e-6 + 1e-9;
+                assert!(lo - eps <= v && v <= hi + eps, "{v} not in [{lo}, {hi}] at {bits} bits");
+                // Near the f64 limit a cell is only a few ulps wide, so its
+                // centre may round into a neighbour.
+                if bits <= 40 {
+                    assert_eq!(d.ordinal(d.value(o)).unwrap(), o);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn intervals() {
+        let d = Dimension::new("x", 0.0, 8.0, 3).unwrap();
+        assert_eq!(d.ordinal_interval(1.5, 3.2).unwrap(), Some((1, 3)));
+        assert_eq!(d.ordinal_interval(-10.0, 100.0).unwrap(), Some((0, 7)));
+        assert_eq!(d.ordinal_interval(9.0, 10.0).unwrap(), None);
+        assert_eq!(d.ordinal_interval(-3.0, -1.0).unwrap(), None);
+        assert!(d.ordinal_interval(3.0, 2.0).is_err());
+        assert!(d.ordinal_interval(f64::NAN, 2.0).is_err());
+    }
+
+    #[test]
+    fn inner_intervals_hold_only_whole_cells() {
+        let d = Dimension::with_cells("t", 0.0, 10.0, 10).unwrap();
+        assert_eq!(d.inner_interval(0.0, 10.0).unwrap(), Some((0, 9)));
+        assert_eq!(d.inner_interval(-5.0, 50.0).unwrap(), Some((0, 9)));
+        assert_eq!(d.inner_interval(2.0, 5.0).unwrap(), Some((2, 4)));
+        assert_eq!(d.ordinal_interval(2.0, 5.0).unwrap(), Some((2, 5)));
+        assert_eq!(d.inner_interval(2.5, 5.5).unwrap(), Some((3, 4)));
+        assert_eq!(d.inner_interval(2.5, 3.5).unwrap(), None);
+        assert_eq!(d.inner_interval(0.2, 0.7).unwrap(), None);
+        assert_eq!(d.inner_interval(20.0, 30.0).unwrap(), None);
+        let lon = Dimension::longitude(16).unwrap();
+        let mut rng = crate::testkit::SplitMix64::new(9);
+        for _ in 0..1000 {
+            let (a, b) = (rng.unit() * 360.0 - 180.0, rng.unit() * 360.0 - 180.0);
+            let (lo, hi) = (a.min(b), a.max(b));
+            let outer = lon.ordinal_interval(lo, hi).unwrap().unwrap();
+            if let Some((x, y)) = lon.inner_interval(lo, hi).unwrap() {
+                assert!(outer.0 <= x && y <= outer.1);
+                assert!(lon.cell(x).0 >= lo && lon.cell(y).1 <= hi);
+                assert!(x == 0 || lon.cell(x - 1).0 < lo);
+            }
+        }
+    }
+
+    #[test]
+    fn cell_edges_are_exact_for_awkward_bounds() {
+        let mut rng = crate::testkit::SplitMix64::new(11);
+        for _ in 0..3000 {
+            let min = (rng.unit() - 0.5) * 1000.0;
+            let max = min + rng.unit() * 500.0 + 1e-3;
+            let cells = 2 + rng.below(100_000);
+            let d = Dimension::with_cells("p", min, max, cells).unwrap();
+            for _ in 0..5 {
+                let o = rng.below(cells);
+                let (lo, hi) = d.cell(o);
+                assert_eq!(d.scale(lo), o, "first value of {o}");
+                if o > 0 {
+                    assert_eq!(d.scale(lo.next_down()), o - 1, "below cell {o}");
+                }
+                if o < cells - 1 {
+                    assert_eq!(d.scale(hi), o + 1);
+                    assert_eq!(d.scale(hi.next_down()), o);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn inner_intervals_hold_every_value_that_maps_there() {
+        let mut rng = crate::testkit::SplitMix64::new(13);
+        for _ in 0..3000 {
+            let min = (rng.unit() - 0.5) * 1000.0;
+            let max = min + rng.unit() * 500.0 + 1e-3;
+            let cells = 2 + rng.below(10_000);
+            let d = Dimension::with_cells("p", min, max, cells).unwrap();
+            // Query bounds on computed edges, the case rounding used to break.
+            let (x, y) = (rng.below(cells), rng.below(cells));
+            let w = d.cell_width();
+            let lo = min + x.min(y) as f64 * w;
+            let hi = (min + (x.max(y) + 1) as f64 * w).min(max);
+            if let Some((a, b)) = d.inner_interval(lo, hi).unwrap() {
+                assert!(d.first_value(a) >= lo && d.last_value(b) <= hi);
+                for v in [lo.next_down(), hi.next_up()] {
+                    if (min..=max).contains(&v) {
+                        let o = d.ordinal(v).unwrap();
+                        assert!(o < a || o > b, "{v} outside [{lo}, {hi}] maps to certified cell {o}");
+                    }
+                }
+                // Tight: the cells next to the interval are not wholly inside.
+                assert!(a == 0 || d.first_value(a - 1) < lo);
+                assert!(b == cells - 1 || d.last_value(b + 1) > hi);
+            }
+        }
+    }
+}

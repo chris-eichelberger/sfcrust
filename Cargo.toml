@@ -1,0 +1,16 @@
+[package]
+name = "sfcurve"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.75"
+license = "Apache-2.0"
+description = "Space-filling curves (Z-order, compact Hilbert, row-major, Peano, XZ) with composition, range planning and skip-scan."
+
+[workspace]
+members = ["ffi"]
+
+[dependencies]
+
+[profile.release]
+codegen-units = 1
+lto = true

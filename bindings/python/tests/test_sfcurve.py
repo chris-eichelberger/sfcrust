@@ -1,0 +1,91 @@
+import itertools
+import random
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import sfcurve  # noqa: E402
+from sfcurve import Curve, IndexRange, SfcError  # noqa: E402
+
+SMALL = "z(t:0:8:8, h(x:0:4:4, y:0:4:4))"
+
+
+def brute(curve, box):
+    """Indices of every cell whose centre lies in the box, by inversion."""
+    return {i for i in range(curve.size) if all(lo <= v <= hi for v, (lo, hi) in zip(curve.invert(i), box))}
+
+
+def covered(ranges):
+    return {i for r in ranges for i in range(r.lower, r.upper + 1)}
+
+
+class CurveTest(unittest.TestCase):
+    def test_spec_and_shape(self):
+        with Curve("z(t:0:168:168, h(lon:-180:180:2^16, lat:-90:90:2^16))") as c:
+            self.assertEqual([leaf.name for leaf in c.leaves], ["t", "lon", "lat"])
+            self.assertEqual(c.leaves[1], sfcurve.Leaf("lon", -180.0, 180.0, 65536))
+            self.assertEqual(c.size, 168 << 32)
+
+    def test_index_round_trips(self):
+        with Curve(SMALL) as c:
+            for i in range(c.size):
+                self.assertEqual(c.index(c.invert(i)), i)
+
+    def test_unbounded_plans_equal_brute_force(self):
+        rng = random.Random(5)
+        with Curve(SMALL) as c:
+            for _ in range(40):
+                box = [(a + 0.5, b + 0.5) for a, b in (sorted(rng.randrange(n) for _ in range(2)) for n in (8, 4, 4))]
+                ranges = c.ranges(box, max_ranges=None, containment=sfcurve.ORDINAL)
+                self.assertEqual(covered(ranges), brute(c, box))
+                self.assertTrue(all(r.contained for r in ranges))
+                capped = c.ranges(box, max_ranges=2)
+                self.assertLessEqual(len(capped), 2)
+                self.assertTrue(brute(c, box) <= covered(capped))
+
+    def test_several_boxes_and_matchers(self):
+        with Curve(SMALL) as c:
+            boxes = [[(0.5, 2.5), (0.5, 1.5), (2.5, 3.5)], [(5.5, 7.5), (2.5, 3.5), (0.5, 0.5)]]
+            union = brute(c, boxes[0]) | brute(c, boxes[1])
+            self.assertEqual(covered(c.ranges(boxes, max_ranges=None, containment=sfcurve.ORDINAL)), union)
+            m = c.matcher(boxes)
+            for i in range(c.size):
+                self.assertEqual(m.next(i), min((v for v in union if v >= i), default=None))
+            self.assertTrue(all(m.may_match(v) for v in union))
+            c.close()
+            # The matcher keeps the curve alive.
+            self.assertEqual(m.next(0), min(union))
+            m.close()
+            with self.assertRaises(SfcError):
+                m.next(0)
+
+    def test_extents(self):
+        with Curve("r(w:0:4:4, xz(x:0:16:16, y:0:16:16))") as c:
+            track = c.index_extent([(1.5, 1.5), (2.0, 5.0), (3.0, 4.0)])
+            hits = c.ranges([(1.0, 2.0), (4.0, 6.0), (3.5, 3.6)], max_ranges=None)
+            self.assertTrue(any(r.lower <= track <= r.upper for r in hits))
+            within = c.ranges([(1.0, 2.0), (4.0, 6.0), (3.5, 3.6)], predicate=sfcurve.WITHIN, max_ranges=None)
+            self.assertFalse(any(r.lower <= track <= r.upper and r.contained for r in within))
+            self.assertIn("BoundingRegions", {d.kind for d in c.diagnostics})
+
+    def test_errors_carry_messages(self):
+        with self.assertRaisesRegex(SfcError, "unknown curve family"):
+            Curve("q(x:0:1:4)")
+        with Curve(SMALL) as c:
+            with self.assertRaisesRegex(SfcError, "expected 3"):
+                c.index([1.0])
+            with self.assertRaisesRegex(SfcError, "predicate"):
+                c.ranges([(0, 1), (0, 1), (0, 1)], predicate=5)
+            with self.assertRaises(SfcError):
+                c.index([100.0, 1.0, 1.0])
+        with self.assertRaisesRegex(SfcError, "closed"):
+            c.index([1.0, 1.0, 1.0])
+
+    def test_index_range_is_a_tuple(self):
+        self.assertEqual(IndexRange(1, 2, True), (1, 2, True))
+
+
+if __name__ == "__main__":
+    unittest.main()

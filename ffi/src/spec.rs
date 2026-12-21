@@ -1,0 +1,199 @@
+//! The composition spec language, shared by every binding.
+//!
+//! ```text
+//! curve  := family "(" item ("," item)* ")"
+//! family := "z" | "h" | "r" | "p"          Z-order, compact Hilbert, row-major, Peano
+//! item   := curve | extent | dim
+//! extent := "xz" "(" dim ("," dim)* ")"    boxes over the dims, in XZ order
+//! dim    := name ":" number ":" number ":" cells
+//! cells  := integer | integer "^" integer
+//! ```
+//!
+//! For example `z(t:0:168:168, h(lon:-180:180:2^16, lat:-90:90:2^16))`.
+//! Whitespace between tokens is ignored.
+
+use sfcurve::compose::{Component, ComposedCurve, Extent};
+use sfcurve::Dimension;
+
+/// Parses a spec into a composed curve, or explains where it went wrong.
+pub fn parse(spec: &str) -> Result<ComposedCurve, String> {
+    let mut p = Parser { s: spec.as_bytes(), at: 0 };
+    let curve = p.curve()?;
+    p.space();
+    if p.at != p.s.len() {
+        return Err(p.error("unexpected text after the curve"));
+    }
+    Ok(curve)
+}
+
+struct Parser<'a> {
+    s: &'a [u8],
+    at: usize,
+}
+
+impl Parser<'_> {
+    fn error(&self, what: &str) -> String {
+        format!("{what} at position {}", self.at)
+    }
+
+    fn space(&mut self) {
+        while self.s.get(self.at).is_some_and(u8::is_ascii_whitespace) {
+            self.at += 1;
+        }
+    }
+
+    fn eat(&mut self, c: u8) -> bool {
+        self.space();
+        if self.s.get(self.at) == Some(&c) {
+            self.at += 1;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn expect(&mut self, c: u8) -> Result<(), String> {
+        if self.eat(c) {
+            Ok(())
+        } else {
+            Err(self.error(&format!("expected '{}'", c as char)))
+        }
+    }
+
+    fn word(&mut self) -> &str {
+        self.space();
+        let start = self.at;
+        while self.s.get(self.at).is_some_and(|c| c.is_ascii_alphanumeric() || *c == b'_') {
+            self.at += 1;
+        }
+        std::str::from_utf8(&self.s[start..self.at]).unwrap_or("")
+    }
+
+    fn number(&mut self) -> Result<f64, String> {
+        self.space();
+        let start = self.at;
+        while self.s.get(self.at).is_some_and(|c| c.is_ascii_digit() || b"+-.eE".contains(c)) {
+            self.at += 1;
+        }
+        let text = std::str::from_utf8(&self.s[start..self.at]).unwrap_or("");
+        text.parse().map_err(|_| self.error(&format!("expected a number, found '{text}'")))
+    }
+
+    fn integer(&mut self) -> Result<u64, String> {
+        self.space();
+        let start = self.at;
+        while self.s.get(self.at).is_some_and(u8::is_ascii_digit) {
+            self.at += 1;
+        }
+        let text = std::str::from_utf8(&self.s[start..self.at]).unwrap_or("");
+        text.parse().map_err(|_| self.error(&format!("expected an integer, found '{text}'")))
+    }
+
+    fn cells(&mut self) -> Result<u64, String> {
+        let base = self.integer()?;
+        if !self.eat(b'^') {
+            return Ok(base);
+        }
+        let exp = self.integer()?;
+        u32::try_from(exp)
+            .ok()
+            .and_then(|e| base.checked_pow(e))
+            .ok_or_else(|| self.error(&format!("{base}^{exp} does not fit in 64 bits")))
+    }
+
+    fn dim_after_name(&mut self, name: &str) -> Result<Dimension, String> {
+        self.expect(b':')?;
+        let min = self.number()?;
+        self.expect(b':')?;
+        let max = self.number()?;
+        self.expect(b':')?;
+        let cells = self.cells()?;
+        Dimension::with_cells(name, min, max, cells).map_err(|e| self.error(&format!("dimension '{name}': {e}")))
+    }
+
+    fn items(&mut self) -> Result<Vec<Component>, String> {
+        self.expect(b'(')?;
+        let mut items = vec![self.item()?];
+        while self.eat(b',') {
+            items.push(self.item()?);
+        }
+        self.expect(b')')?;
+        Ok(items)
+    }
+
+    fn item(&mut self) -> Result<Component, String> {
+        let start = self.at;
+        let word = self.word().to_string();
+        if word.is_empty() {
+            return Err(self.error("expected a curve, an extent or a dimension"));
+        }
+        self.space();
+        match self.s.get(self.at) {
+            Some(b'(') if word == "xz" => {
+                self.expect(b'(')?;
+                let mut dims = Vec::new();
+                loop {
+                    let name = self.word().to_string();
+                    dims.push(self.dim_after_name(&name)?);
+                    if !self.eat(b',') {
+                        break;
+                    }
+                }
+                self.expect(b')')?;
+                Ok(Extent::new(dims).map_err(|e| self.error(&format!("extent: {e}")))?.into())
+            }
+            Some(b'(') => {
+                self.at = start;
+                Ok(self.curve()?.into())
+            }
+            _ => Ok(self.dim_after_name(&word)?.into()),
+        }
+    }
+
+    fn curve(&mut self) -> Result<ComposedCurve, String> {
+        let family = self.word().to_string();
+        let build = match family.as_str() {
+            "z" => ComposedCurve::z_order,
+            "h" => ComposedCurve::hilbert,
+            "r" => ComposedCurve::row_major,
+            "p" => ComposedCurve::peano,
+            other => return Err(self.error(&format!("unknown curve family '{other}': use z, h, r or p"))),
+        };
+        let items = self.items()?;
+        build(items).map_err(|e| self.error(&format!("{family}(...): {e}")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse;
+
+    #[test]
+    fn parses_nested_compositions_and_extents() {
+        let c = parse("z(t:0:168:168, h(lon:-180:180:2^16, lat:-90:90:2^16))").unwrap();
+        assert_eq!(c.leaf_count(), 3);
+        assert_eq!(c.size(), 168 << 32);
+        let e = parse(" r( week : 0 : 1e3 : 2^4 , xz( x:0:1:2^3, y:0:1:8 ) ) ").unwrap();
+        assert_eq!(e.leaf_count(), 3);
+        let p = parse("p(x:0:1:3^4,y:0:1:81)").unwrap();
+        assert_eq!(p.size(), 81 * 81);
+    }
+
+    #[test]
+    fn explains_errors() {
+        for (spec, needle) in [
+            ("q(x:0:1:4)", "unknown curve family 'q'"),
+            ("z(x:0:1:4", "expected ')'"),
+            ("z(x:0:1)", "expected ':'"),
+            ("z(x:a:1:4)", "expected a number"),
+            ("z(x:0:1:1)", "dimension 'x'"),
+            ("z(x:0:1:2^99)", "does not fit"),
+            ("z(xz(x:0:1:4, y:0:1:8))", "extent"),
+            ("z(x:0:1:4) extra", "unexpected text"),
+            ("", "unknown curve family ''"),
+        ] {
+            let err = parse(spec).unwrap_err();
+            assert!(err.contains(needle), "{spec}: {err}");
+        }
+    }
+}

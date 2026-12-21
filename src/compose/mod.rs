@@ -1,0 +1,641 @@
+//! Composed curves: curves whose inputs are dimensions or other curves.
+//!
+//! A [`ComposedCurve`] pairs a raw [`Curve`] with one [`Component`] per curve
+//! dimension. A component is a user-space [`Dimension`], an [`Extent`] that
+//! stores boxes over several dimensions in XZ order, or a nested composed
+//! curve; the index of either of the last two becomes one ordinal input of
+//! its parent.
+//! This is "vertical" growth, as opposed to adding dimensions to a single
+//! curve.
+//!
+//! Construction checks hard constraints (bit widths must match, 64-bit index
+//! limit) and records soft [`Diagnostic`]s for compositions that are valid but
+//! likely to behave badly. Use [`ComposedCurve::strict`] to treat warnings as
+//! errors.
+
+mod analysis;
+mod diagnostics;
+mod extent;
+mod part;
+mod planner;
+
+pub use analysis::{Estimate, QueryProfile};
+pub use diagnostics::{Diagnostic, DiagnosticKind, Severity};
+pub use extent::Extent;
+pub use planner::{ComposedPlanner, HullPlanner, TreePlanner};
+
+use std::fmt;
+use std::sync::Arc;
+
+use crate::curve::{Curve, CurveFamily};
+use crate::dimension::Dimension;
+use crate::engine::Plan;
+use crate::error::{Result, SfcError};
+use crate::range::{IndexRange, RangeComputeHints};
+use crate::{PeanoCurve, Predicate};
+
+/// One input of a composed curve.
+#[derive(Debug)]
+pub enum Component {
+    /// A user-space dimension.
+    Dimension(Dimension),
+    /// A nested curve whose index is used as an ordinal.
+    Curve(ComposedCurve),
+    /// Boxes over several dimensions, stored in XZ order; the element index
+    /// is used as an ordinal.
+    Extent(Extent),
+}
+
+impl Component {
+    /// Number of distinct ordinals this component contributes.
+    pub fn cardinality(&self) -> u128 {
+        match self {
+            Self::Dimension(d) => u128::from(d.cells()),
+            Self::Curve(c) => c.size(),
+            Self::Extent(e) => e.curve().size(),
+        }
+    }
+
+    /// Bits this component contributes, when its cardinality is a power of two.
+    pub fn bits(&self) -> Option<u32> {
+        let c = self.cardinality();
+        c.is_power_of_two().then(|| c.trailing_zeros())
+    }
+
+    /// Bits needed to hold this component's ordinals: log2 of its
+    /// cardinality, rounded up.
+    pub fn resolution_bits(&self) -> u32 {
+        let c = self.cardinality();
+        128 - (c - 1).leading_zeros()
+    }
+
+    /// Number of user-space dimensions beneath this component.
+    pub fn leaf_count(&self) -> usize {
+        match self {
+            Self::Dimension(_) => 1,
+            Self::Curve(c) => c.leaf_count(),
+            Self::Extent(e) => e.dimensions().len(),
+        }
+    }
+
+    /// Whether this component's index tree splits its run into `radix` equal
+    /// parts at every step, which a parent of that radix needs for alignment.
+    fn splits_in(&self, radix: u128) -> bool {
+        match self {
+            Self::Dimension(d) => is_power_of(u128::from(d.cells()), radix),
+            Self::Curve(c) => c.splits_in(radix),
+            Self::Extent(_) => false,
+        }
+    }
+}
+
+impl From<Dimension> for Component {
+    fn from(d: Dimension) -> Self {
+        Self::Dimension(d)
+    }
+}
+
+impl From<Extent> for Component {
+    fn from(e: Extent) -> Self {
+        Self::Extent(e)
+    }
+}
+
+impl From<ComposedCurve> for Component {
+    fn from(c: ComposedCurve) -> Self {
+        Self::Curve(c)
+    }
+}
+
+/// How a combinator orders its children's splits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Schedule {
+    /// Z-order: always split the child with the most remaining cells, ties to
+    /// the last child.
+    Interleave,
+    /// Row-major: every split of the first child, then the next child's.
+    Concat,
+}
+
+/// What orders a composed curve's slots.
+pub(crate) enum Kind {
+    /// Z-order or row-major over the children's index trees, by cardinality.
+    /// `raw` is the equivalent bit-level curve when every cardinality is a
+    /// power of two; it gives the same indices, faster.
+    Combinator { schedule: Schedule, raw: Option<Box<dyn Curve>> },
+    /// A curve with an index tree, over slot ordinals padded to its
+    /// precisions. `aligned[j]` says whether nested slot `j` can be refined
+    /// alongside the parent instead of through its interval oracle.
+    Transform { curve: Box<dyn Curve>, aligned: Vec<bool> },
+    /// A curve without an index tree.
+    Opaque { curve: Box<dyn Curve> },
+}
+
+/// A curve over user-space values, built from an ordering and its components.
+///
+/// User-space values are passed as a flat slice of leaf values, in depth-first
+/// order of the composition tree (see [`leaves`](Self::leaves)). Z-order and
+/// row-major compositions accept components of any cardinality; on
+/// power-of-two components they match the bit-level curves exactly.
+pub struct ComposedCurve {
+    kind: Kind,
+    components: Vec<Component>,
+    leaf_count: usize,
+    size: u128,
+    diagnostics: Vec<Diagnostic>,
+    planner: Arc<dyn ComposedPlanner>,
+}
+
+impl ComposedCurve {
+    /// Composes `components` under a curve of `family`. Z-order and row-major
+    /// take any cardinalities. Compact Hilbert pads each slot to a power of
+    /// two, which leaves dead cells when a cardinality is not one.
+    pub fn new(family: CurveFamily, components: Vec<Component>) -> Result<Self> {
+        if components.is_empty() {
+            return Err(SfcError::Composition("a composed curve needs at least one component".into()));
+        }
+        match family {
+            CurveFamily::ZOrder => Self::combinator(Schedule::Interleave, family, components),
+            CurveFamily::RowMajor => Self::combinator(Schedule::Concat, family, components),
+            CurveFamily::CompactHilbert => {
+                let bits: Vec<u32> = components.iter().map(Component::resolution_bits).collect();
+                Self::finish(Self::transform(family.build(&bits)?, &components), components)
+            }
+            CurveFamily::Peano => {
+                let levels = components.iter().map(|c| log_ceil(c.cardinality(), 3)).max().unwrap_or(1).max(1);
+                let curve = PeanoCurve::new(components.len(), levels)?;
+                Self::finish(Self::transform(Box::new(curve), &components), components)
+            }
+            CurveFamily::Custom => Err(SfcError::Composition(
+                "custom curves cannot be built by family; supply an instance".into(),
+            )),
+        }
+    }
+
+    /// Composes components with a Z-order combinator.
+    pub fn z_order(components: Vec<Component>) -> Result<Self> {
+        Self::new(CurveFamily::ZOrder, components)
+    }
+
+    /// Composes components with a compact Hilbert curve.
+    pub fn hilbert(components: Vec<Component>) -> Result<Self> {
+        Self::new(CurveFamily::CompactHilbert, components)
+    }
+
+    /// Composes components with a Peano curve. Each slot is padded to the
+    /// same power of three, which leaves dead cells when a cardinality is not
+    /// that power.
+    pub fn peano(components: Vec<Component>) -> Result<Self> {
+        Self::new(CurveFamily::Peano, components)
+    }
+
+    /// Composes components with a row-major combinator.
+    pub fn row_major(components: Vec<Component>) -> Result<Self> {
+        Self::new(CurveFamily::RowMajor, components)
+    }
+
+    /// Composes components with an existing curve, which may be a custom
+    /// [`Curve`] implementation. Each component's cardinality must equal the
+    /// cardinality the curve expects in its position. A curve without an index
+    /// tree is planned as opaque.
+    pub fn with_curve(curve: Box<dyn Curve>, components: Vec<Component>) -> Result<Self> {
+        if components.len() != curve.dims() {
+            return Err(SfcError::DimensionMismatch { expected: curve.dims(), actual: components.len() });
+        }
+        let describe = |card: u128| match card.is_power_of_two() {
+            true => format!("{} bits", card.trailing_zeros()),
+            false => format!("{card} cells"),
+        };
+        for (j, (component, expected)) in components.iter().zip(curve.cardinalities()).enumerate() {
+            if component.cardinality() != expected {
+                return Err(SfcError::Composition(format!(
+                    "component {j} supplies {} but the {} curve expects {}",
+                    describe(component.cardinality()),
+                    curve.family().name(),
+                    describe(expected)
+                )));
+            }
+        }
+        // Debug builds check a custom tree along a few sampled paths.
+        if cfg!(debug_assertions) && curve.family() == CurveFamily::Custom && curve.tree().is_some() {
+            crate::tree::verify(curve.as_ref(), 4, 0x5fc)?;
+        }
+        let kind = if curve.tree().is_some() { Self::transform(curve, &components) } else { Kind::Opaque { curve } };
+        Self::finish(kind, components)
+    }
+
+    fn combinator(schedule: Schedule, family: CurveFamily, components: Vec<Component>) -> Result<Self> {
+        let bits: Option<Vec<u32>> = components.iter().map(Component::bits).collect();
+        let raw = match bits {
+            Some(bits) => Some(family.build(&bits)?),
+            None => None,
+        };
+        Self::finish(Kind::Combinator { schedule, raw }, components)
+    }
+
+    fn transform(curve: Box<dyn Curve>, components: &[Component]) -> Kind {
+        let radix = family_radix(curve.family());
+        let aligned = components
+            .iter()
+            .zip(curve.cardinalities())
+            .map(|(c, card)| match c {
+                Component::Dimension(_) => true,
+                Component::Extent(_) => false,
+                Component::Curve(child) => radix
+                    .is_some_and(|r| !child.is_opaque() && c.splits_in(r) && c.cardinality() == card),
+            })
+            .collect();
+        Kind::Transform { curve, aligned }
+    }
+
+    fn finish(kind: Kind, components: Vec<Component>) -> Result<Self> {
+        let size = match &kind {
+            Kind::Combinator { .. } => components.iter().try_fold(1u128, |acc, c| {
+                acc.checked_mul(c.cardinality()).filter(|&s| s <= 1u128 << 64).ok_or_else(|| {
+                    SfcError::InvalidPrecision("the composition's cardinality exceeds the 64-bit index".into())
+                })
+            })?,
+            Kind::Transform { curve, .. } | Kind::Opaque { curve } => curve.size(),
+        };
+        let leaf_count = components.iter().map(Component::leaf_count).sum();
+        let mut composed = Self {
+            kind,
+            components,
+            leaf_count,
+            size,
+            diagnostics: Vec::new(),
+            planner: Arc::new(TreePlanner),
+        };
+        composed.diagnostics = diagnostics::analyze(&composed);
+        Ok(composed)
+    }
+
+    /// Fails with [`SfcError::Rejected`] if the composition produced warnings.
+    pub fn strict(self) -> Result<Self> {
+        let warnings: Vec<Diagnostic> = self.warnings().cloned().collect();
+        if warnings.is_empty() {
+            Ok(self)
+        } else {
+            Err(SfcError::Rejected(warnings))
+        }
+    }
+
+    /// Replaces the planner used by [`ranges`](Self::ranges) on this curve.
+    /// Nested curves keep their own planners.
+    pub fn with_planner(mut self, planner: impl ComposedPlanner + 'static) -> Self {
+        self.planner = Arc::new(planner);
+        self
+    }
+
+    /// The family that orders the components.
+    pub fn family(&self) -> CurveFamily {
+        match &self.kind {
+            Kind::Combinator { schedule: Schedule::Interleave, .. } => CurveFamily::ZOrder,
+            Kind::Combinator { schedule: Schedule::Concat, .. } => CurveFamily::RowMajor,
+            Kind::Transform { curve, .. } | Kind::Opaque { curve } => curve.family(),
+        }
+    }
+
+    /// The raw curve over the slot ordinals, if there is one. Z-order and
+    /// row-major compositions have one only when every cardinality is a power
+    /// of two.
+    pub fn curve(&self) -> Option<&dyn Curve> {
+        match &self.kind {
+            Kind::Combinator { raw, .. } => raw.as_deref(),
+            Kind::Transform { curve, .. } | Kind::Opaque { curve } => Some(curve.as_ref()),
+        }
+    }
+
+    /// The components, in slot order.
+    pub fn components(&self) -> &[Component] {
+        &self.components
+    }
+
+    /// Everything the composition check found, for this curve and all nested curves.
+    pub fn diagnostics(&self) -> &[Diagnostic] {
+        &self.diagnostics
+    }
+
+    /// Diagnostics of [`Severity::Warning`].
+    pub fn warnings(&self) -> impl Iterator<Item = &Diagnostic> {
+        self.diagnostics.iter().filter(|d| d.severity == Severity::Warning)
+    }
+
+    /// Number of user-space dimensions.
+    pub fn leaf_count(&self) -> usize {
+        self.leaf_count
+    }
+
+    /// Number of index values, dead cells included. At most `2^64`.
+    pub fn size(&self) -> u128 {
+        self.size
+    }
+
+    /// Bits needed to hold every index value.
+    pub fn total_bits(&self) -> u32 {
+        128 - (self.size - 1).leading_zeros()
+    }
+
+    /// The user-space dimensions, depth-first: the order of value slices.
+    pub fn leaves(&self) -> Vec<&Dimension> {
+        let mut out = Vec::with_capacity(self.leaf_count);
+        self.collect_leaves(&mut out);
+        out
+    }
+
+    /// Index of a point; an error if a value is out of bounds.
+    pub fn index(&self, values: &[f64]) -> Result<u64> {
+        self.check_arity(values.len())?;
+        self.index_ordinals(&self.ordinals_of(values, false)?)
+    }
+
+    /// Index of a point, clamping out-of-bounds values.
+    pub fn index_lenient(&self, values: &[f64]) -> Result<u64> {
+        self.check_arity(values.len())?;
+        self.index_ordinals(&self.ordinals_of(values, true)?)
+    }
+
+    /// Leaf ordinals of a point.
+    pub fn ordinals(&self, values: &[f64]) -> Result<Vec<u64>> {
+        self.check_arity(values.len())?;
+        self.ordinals_of(values, false)
+    }
+
+    /// Index of the cell with these leaf ordinals. Extent leaves take them as
+    /// single-cell boxes.
+    pub fn index_ordinals(&self, ordinals: &[u64]) -> Result<u64> {
+        self.check_arity(ordinals.len())?;
+        let boxes: Vec<(u64, u64)> = ordinals.iter().map(|&o| (o, o)).collect();
+        self.encode(&boxes)
+    }
+
+    /// Index of a record with an extent: one `(min, max)` per leaf. Extent
+    /// leaves take boxes; every other leaf needs both ends in one cell.
+    pub fn index_extent(&self, extent: &[(f64, f64)]) -> Result<u64> {
+        self.check_arity(extent.len())?;
+        let boxes = self
+            .leaves()
+            .iter()
+            .zip(extent)
+            .map(|(d, &(lo, hi))| {
+                if lo.is_nan() || hi.is_nan() || lo > hi {
+                    return Err(SfcError::InvalidQuery(format!("{}: invalid extent [{lo}, {hi}]", d.name())));
+                }
+                Ok((d.ordinal(lo)?, d.ordinal(hi)?))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        self.encode(&boxes)
+    }
+
+    /// Leaf ordinals of the cell at `index`; [`SfcError::DeadCell`] if no
+    /// record can take it. For extent leaves, the lower corner of the XZ
+    /// element.
+    pub fn invert_ordinals(&self, index: u64) -> Result<Vec<u64>> {
+        Ok(self.invert_bounds(index)?.into_iter().map(|(lo, _)| lo).collect())
+    }
+
+    /// Centre of the cell at `index`, one value per leaf; for extent leaves,
+    /// the centre of the XZ element's enlarged box.
+    pub fn invert(&self, index: u64) -> Result<Vec<f64>> {
+        let bounds = self.invert_bounds(index)?;
+        Ok(self
+            .leaves()
+            .iter()
+            .zip(bounds)
+            .map(|(d, (a, b))| if a == b { d.value(a) } else { (d.cell(a).0 + d.cell(b).1) / 2.0 })
+            .collect())
+    }
+
+    /// Bounds of the cell at `index`, one `(min, max)` per leaf; for extent
+    /// leaves, the XZ element's enlarged box, which holds every record
+    /// stored there.
+    pub fn invert_cells(&self, index: u64) -> Result<Vec<(f64, f64)>> {
+        let bounds = self.invert_bounds(index)?;
+        Ok(self.leaves().iter().zip(bounds).map(|(d, (a, b))| (d.cell(a).0, d.cell(b).1)).collect())
+    }
+
+    fn invert_bounds(&self, index: u64) -> Result<Vec<(u64, u64)>> {
+        if u128::from(index) >= self.size {
+            return Err(SfcError::IndexOutOfRange { index, max: (self.size - 1) as u64 });
+        }
+        let mut out = Vec::with_capacity(self.leaf_count);
+        self.decode(index, index, &mut out)?;
+        Ok(out)
+    }
+
+    /// Index ranges covering the user-space box `query`, one `(min, max)` per
+    /// leaf, from this curve's planner. With `None`,
+    /// [`RangeComputeHints::default`] applies.
+    pub fn ranges(&self, query: &[(f64, f64)], hints: Option<&RangeComputeHints>) -> Result<Vec<IndexRange>> {
+        self.check_arity(query.len())?;
+        let default = RangeComputeHints::default();
+        self.planner.plan(self, query, hints.unwrap_or(&default))
+    }
+
+    /// A plan from the tree planner, with statistics, whatever planner this
+    /// curve is set to use. Extent leaves are matched by
+    /// [`Predicate::Intersects`].
+    pub fn plan(&self, query: &[(f64, f64)], hints: Option<&RangeComputeHints>) -> Result<Plan> {
+        self.plan_with(query, Predicate::Intersects, hints)
+    }
+
+    /// A plan from the tree planner, matching extent leaves by `predicate`.
+    /// Ranges cover every record that can match; records in ranges not
+    /// marked contained need a residual filter.
+    pub fn plan_with(
+        &self,
+        query: &[(f64, f64)],
+        predicate: Predicate,
+        hints: Option<&RangeComputeHints>,
+    ) -> Result<Plan> {
+        self.check_arity(query.len())?;
+        let default = RangeComputeHints::default();
+        part::plan(self, query, predicate, hints.unwrap_or(&default), false)
+    }
+
+    /// A plan for several user-space boxes as one query: each is planned with
+    /// `hints`, the ranges merged, and the budget applied to the union. See
+    /// [`engine::plan_many`](crate::engine::plan_many) for the statistics.
+    pub fn plan_many(
+        &self,
+        queries: &[Vec<(f64, f64)>],
+        predicate: Predicate,
+        hints: Option<&RangeComputeHints>,
+    ) -> Result<Plan> {
+        let default = RangeComputeHints::default();
+        let hints = hints.unwrap_or(&default);
+        let plans = queries.iter().map(|q| self.plan_with(q, predicate, Some(hints))).collect::<Result<Vec<_>>>()?;
+        Ok(crate::engine::merge_plans(plans, hints))
+    }
+
+    /// Ranges for several user-space boxes: [`plan_many`](Self::plan_many)'s
+    /// ranges, extent leaves matched by [`Predicate::Intersects`].
+    pub fn ranges_many(&self, queries: &[Vec<(f64, f64)>], hints: Option<&RangeComputeHints>) -> Result<Vec<IndexRange>> {
+        Ok(self.plan_many(queries, Predicate::Intersects, hints)?.ranges)
+    }
+
+    /// A skip-scan [`Matcher`](crate::Matcher) for any of several boxes.
+    pub fn matcher_many(&self, queries: &[Vec<(f64, f64)>], predicate: Predicate) -> Result<crate::Matcher<'_>> {
+        let ms = queries.iter().map(|q| self.matcher(q, predicate)).collect::<Result<Vec<_>>>()?;
+        Ok(crate::Matcher::any(ms))
+    }
+
+    /// A skip-scan [`Matcher`](crate::Matcher) for the user-space box
+    /// `query`: the next index value at or after a given one that a record
+    /// matching `query` (extent leaves by `predicate`) may occupy.
+    pub fn matcher(&self, query: &[(f64, f64)], predicate: Predicate) -> Result<crate::Matcher<'_>> {
+        self.check_arity(query.len())?;
+        part::matcher(self, query, predicate)
+    }
+
+    pub(crate) fn kind(&self) -> &Kind {
+        &self.kind
+    }
+
+    fn is_opaque(&self) -> bool {
+        matches!(self.kind, Kind::Opaque { .. })
+    }
+
+    fn splits_in(&self, radix: u128) -> bool {
+        match &self.kind {
+            Kind::Combinator { .. } => self.components.iter().all(|c| c.splits_in(radix)),
+            Kind::Transform { curve, .. } => family_radix(curve.family()) == Some(radix),
+            Kind::Opaque { .. } => false,
+        }
+    }
+
+    fn check_arity(&self, actual: usize) -> Result<()> {
+        if actual == self.leaf_count {
+            Ok(())
+        } else {
+            Err(SfcError::DimensionMismatch { expected: self.leaf_count, actual })
+        }
+    }
+
+    fn collect_leaves<'a>(&'a self, out: &mut Vec<&'a Dimension>) {
+        for c in &self.components {
+            match c {
+                Component::Dimension(d) => out.push(d),
+                Component::Curve(child) => child.collect_leaves(out),
+                Component::Extent(e) => out.extend(e.dimensions()),
+            }
+        }
+    }
+
+    fn ordinals_of(&self, values: &[f64], lenient: bool) -> Result<Vec<u64>> {
+        self.leaves()
+            .iter()
+            .zip(values)
+            .map(|(d, &v)| if lenient { Ok(d.ordinal_lenient(v)) } else { d.ordinal(v) })
+            .collect()
+    }
+
+    /// Index from per-leaf boxes of ordinals, which must be in range. Only
+    /// extent leaves may span more than one cell.
+    fn encode(&self, boxes: &[(u64, u64)]) -> Result<u64> {
+        let mut slots = Vec::with_capacity(self.components.len());
+        let mut cursor = 0;
+        for c in &self.components {
+            let n = c.leaf_count();
+            let sub = &boxes[cursor..cursor + n];
+            cursor += n;
+            slots.push(match c {
+                Component::Dimension(d) => {
+                    let (lo, hi) = sub[0];
+                    if hi >= d.cells() {
+                        return Err(SfcError::OrdinalOutOfRange { dim: cursor - 1, value: hi, max: d.cells() - 1 });
+                    }
+                    if lo != hi {
+                        return Err(SfcError::InvalidQuery(format!(
+                            "dimension '{}' indexes single values; the extent spans cells {lo} to {hi}",
+                            d.name()
+                        )));
+                    }
+                    lo
+                }
+                Component::Curve(child) => child.encode(sub)?,
+                Component::Extent(e) => e.curve().index(sub)?,
+            });
+        }
+        self.index_slots(&slots)
+    }
+
+    pub(crate) fn index_slots(&self, slots: &[u64]) -> Result<u64> {
+        match &self.kind {
+            Kind::Combinator { raw: Some(raw), .. } => raw.index(slots),
+            Kind::Combinator { raw: None, .. } => Ok(part::product_index(self, slots)),
+            Kind::Transform { curve, .. } | Kind::Opaque { curve } => curve.index(slots),
+        }
+    }
+
+    pub(crate) fn invert_slots(&self, index: u64) -> Result<Vec<u64>> {
+        match &self.kind {
+            Kind::Combinator { raw: Some(raw), .. } => raw.invert(index),
+            Kind::Combinator { raw: None, .. } => Ok(part::product_invert(self, index)),
+            Kind::Transform { curve, .. } | Kind::Opaque { curve } => curve.invert(index),
+        }
+    }
+
+    fn decode(&self, root_index: u64, index: u64, out: &mut Vec<(u64, u64)>) -> Result<()> {
+        for (c, ordinal) in self.components.iter().zip(self.invert_slots(index)?) {
+            if u128::from(ordinal) >= c.cardinality() {
+                return Err(SfcError::DeadCell(root_index));
+            }
+            match c {
+                Component::Dimension(_) => out.push((ordinal, ordinal)),
+                Component::Curve(child) => child.decode(root_index, ordinal, out)?,
+                Component::Extent(e) => match e.curve().bounds(ordinal)? {
+                    crate::tree::Region::Bound { extent, .. } => out.extend(extent),
+                    crate::tree::Region::Exact(_) => unreachable!("XZ regions are bounds"),
+                },
+            }
+        }
+        Ok(())
+    }
+}
+
+impl fmt::Debug for ComposedCurve {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ComposedCurve")
+            .field("family", &self.family())
+            .field("size", &self.size)
+            .field("components", &self.components)
+            .field("planner", &self.planner)
+            .finish()
+    }
+}
+
+/// Full padded region of a transform's slots.
+pub(crate) fn padded_region(curve: &dyn Curve) -> Vec<(u64, u64)> {
+    curve.cardinalities().iter().map(|&c| (0, (c - 1) as u64)).collect()
+}
+
+/// The radix in which a built-in family's tree splits each slot.
+fn family_radix(family: CurveFamily) -> Option<u128> {
+    match family {
+        CurveFamily::ZOrder | CurveFamily::RowMajor | CurveFamily::CompactHilbert => Some(2),
+        CurveFamily::Peano => Some(3),
+        CurveFamily::Custom => None,
+    }
+}
+
+/// Whether `n` is a power of `radix` (1 counts).
+pub(crate) fn is_power_of(mut n: u128, radix: u128) -> bool {
+    while n > 1 && n % radix == 0 {
+        n /= radix;
+    }
+    n == 1
+}
+
+/// Smallest `k` with `radix^k >= n`.
+fn log_ceil(n: u128, radix: u128) -> u32 {
+    let (mut k, mut p) = (0, 1u128);
+    while p < n {
+        p *= radix;
+        k += 1;
+    }
+    k
+}
+
+#[cfg(test)]
+mod tests;
