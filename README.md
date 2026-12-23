@@ -38,6 +38,15 @@ Status: version 0.2.0. The API may change before 1.0.
 | Peano | `PeanoCurve` | any number; dimensions × levels ≤ 40 | power of three, equal |
 | XZ (extents) | `XzCurve`, `XZ2`, `XZ3` | 1 to 3 (see [TODO](#todo)) | power of two, equal |
 
+| Z-order | Compact Hilbert | Peano |
+|:---:|:---:|:---:|
+| <img src="docs/images/z_order.png" width="270" alt="A Z-order path over 16 by 16 cells, jumping between blocks"> | <img src="docs/images/hilbert.png" width="270" alt="A Hilbert path over 16 by 16 cells, always stepping to a neighbour"> | <img src="docs/images/peano.png" width="270" alt="A Peano path over 27 by 27 cells, in vertical switchbacks"> |
+
+Each path visits cells in index order, from light (circle) to dark (square).
+
+Inside a composition, a dimension may have any number of cells, not only a
+power of two or three. A composition's total cardinality must fit in 64 bits.
+
 ### Hexagons, dragons and triangles
 
 `TileCurve` indexes a plane by tiles that are not boxes. Every tile, at every
@@ -52,6 +61,20 @@ compose like the others.
 | `Dragon` | squares | continuous: Heighway dragon | 2 | 2 to 64 |
 | `Triangle` | equilateral triangles | digits | 4 | 1 to 32 |
 | `Sierpinski` | right triangles | continuous: Sierpiński curve | 2 | 1 to 64 |
+
+The Gosper curve, and the same cells grouped into tiles of 49. The dashed box
+is the space being indexed:
+
+![The Gosper curve over 343 hexagons, and the seven interlocking tiles it is built from](docs/images/tiles_gosper.png)
+
+<details>
+<summary>The dragon and Sierpiński curves</summary>
+
+![The Heighway dragon curve over 512 squares, and its eight dragon-shaped tiles](docs/images/tiles_dragon.png)
+
+![The Sierpiński curve over 512 right triangles filling a square, and its eight triangular tiles](docs/images/tiles_sierpinski.png)
+
+</details>
 
 - They are two-dimensional. For more dimensions, put a `compose::Tiling` in a
   composition, such as time with a Gosper curve over x and y.
@@ -79,9 +102,6 @@ let curve = ComposedCurve::z_order(vec![Dimension::with_cells("hour", 0.0, 168.0
 let i = curve.index(&[36.5, 20.0, 70.0])?;
 let hexagon = &curve.outlines(i)?[0]; // its corners, in x and y
 ```
-
-Inside a composition, a dimension may have any number of cells, not only a
-power of two or three. A composition's total cardinality must fit in 64 bits.
 
 ## Quick start
 
@@ -137,6 +157,17 @@ let plan = curve.plan(&query, Some(&hints))?;
 println!("{} ranges, {} values to scan", plan.ranges.len(), plan.stats.scanned);
 ```
 
+The same layout at a small size, one panel per value of `t`. Every slice
+follows a Hilbert curve, and the matching colours show the slices interleaved
+along the index:
+
+![Z-order over t and a Hilbert curve of x and y, drawn as four slices](docs/images/composed_z_t_h.png)
+
+Tilings compose the same way. Here row-major order puts each Gosper slice
+after the last:
+
+![Row-major over t and a Gosper curve of x and y, drawn as three slices](docs/images/tiles_composed_r_t_gosper.png)
+
 `ComposedCurve::strict()` turns warnings into an error, for callers who want
 to reject a questionable layout outright. Diagnostics cover redundant
 nesting, row-major curves nested inside other curves, precision imbalance,
@@ -176,6 +207,11 @@ All curves, raw and composed, plan through one engine:
    distinct ranges.
 2. **Select.** Bridge the cheapest gaps until at most `max_ranges` ranges
    remain. With a nonzero filter price, a dynamic program chooses instead.
+
+One query on each tile system, limited to 12 ranges. Blue cells touch the
+query; orange cells are read only to stay within the limit:
+
+![A box query planned on six tile systems, with a few extra cells around each edge](docs/images/tiles_query_plans.png)
 
 `RangeComputeHints` controls this:
 
@@ -322,6 +358,7 @@ src/geo.rs      SFCurve-style 2-D API
 ffi/            C ABI, JNI and the spec parser (the only unsafe code)
 bindings/       Python and Java packages and their tests
 examples/       benchmarks
+docs/images/    the images in this file
 tests/          public-API integration tests
 ```
 
