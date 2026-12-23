@@ -2,7 +2,7 @@
 
 Curves are described in the composition spec language, for example::
 
-    z(t:0:168:168, h(lon:-180:180:2^16, lat:-90:90:2^16))
+    r(t:0:168:168, h(lon:-180:180:2^16, lat:-90:90:2^16))
 
 The shared library is found through the ``SFCURVE_LIB`` environment variable,
 next to this package, or in the Cargo workspace's ``target/release``.

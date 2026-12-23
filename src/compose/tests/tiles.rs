@@ -16,7 +16,7 @@ fn dim(name: &str, cells: u64) -> Component {
 }
 
 /// Every system alone and under each kind of parent, aligned and not.
-fn corpus() -> Vec<(String, ComposedCurve)> {
+pub(super) fn corpus() -> Vec<(String, ComposedCurve)> {
     let mut out = Vec::new();
     for system in TileSystem::ALL {
         let l = match system {

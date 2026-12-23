@@ -239,6 +239,12 @@ impl RangeComputeHints {
 
     /// Sets a cost model: `per_range` for each range, `per_value` for each
     /// scanned record. Keeps any filter price already set.
+    ///
+    /// Pair it with [`with_density`](Self::with_density). Without a density
+    /// every index value counts as a record, so in a sparse index no gap looks
+    /// cheap enough to bridge. With no better estimate, a
+    /// [`Histogram`](crate::Histogram) of one bucket holding the number of
+    /// records puts prices in records.
     pub const fn with_cost(mut self, per_range: f64, per_value: f64) -> Self {
         let per_filtered = match self.cost {
             Some(c) => c.per_filtered,

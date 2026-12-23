@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * A composed space-filling curve, described in the sfcurve spec language,
- * for example {@code z(t:0:168:168, h(lon:-180:180:2^16, lat:-90:90:2^16))}.
+ * for example {@code r(t:0:168:168, h(lon:-180:180:2^16, lat:-90:90:2^16))}.
  *
  * <p>Index values are unsigned 64-bit numbers held in {@code long}s. A query
  * box is a {@code double[leaves][2]} of {@code {lo, hi}} pairs. Close the

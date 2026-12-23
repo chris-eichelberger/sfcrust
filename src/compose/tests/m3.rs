@@ -320,3 +320,91 @@ fn geo_temporal_mixed_radix_layout() {
     assert!(plan.ranges.len() <= RangeComputeHints::DEFAULT_MAX_RANGES);
     assert!(plan.stats.scanned >= plan.stats.matched);
 }
+
+#[test]
+fn index_arithmetic_follows_the_tree() {
+    use super::{m4, tiles};
+    let mut all: Vec<ComposedCurve> = corpus().into_iter().map(|(_, c, _)| c).collect();
+    all.extend(m4::peano_corpus().into_iter().map(|(_, c)| c));
+    all.extend(m4::extent_corpus().into_iter().map(|(_, c)| c));
+    all.extend(tiles::corpus().into_iter().map(|(_, c)| c));
+    let quad = |a: &str, b: &str| {
+        ComposedCurve::with_curve(Box::new(Quaternary(ZCurve::new(&[2, 2]).unwrap())), vec![cells(a, 4), cells(b, 4)]).unwrap()
+    };
+    all.push(ComposedCurve::z_order(vec![quad("a", "b").into(), cells("t", 16)]).unwrap());
+    all.push(ComposedCurve::z_order(vec![ComposedCurve::row_major(vec![quad("a", "b").into(), cells("u", 2)]).unwrap().into(), cells("t", 21)]).unwrap());
+    // Sizes a real index would have.
+    let place = || ComposedCurve::hilbert(vec![cells("x", 1 << 18), cells("y", 1 << 18)]).unwrap();
+    all.push(ComposedCurve::z_order(vec![cells("hour", 168), place().into()]).unwrap());
+    all.push(ComposedCurve::row_major(vec![cells("week", 104), ComposedCurve::z_order(vec![cells("t", 10_080), place().into()]).unwrap().into()]).unwrap());
+    let mut rng = SplitMix64::new(606);
+    let mut checked = 0;
+    for c in all.iter().filter(|c| matches!(c.kind(), super::super::Kind::Combinator { .. })) {
+        let every = c.size() <= 3000;
+        for k in 0..if every { c.size() as u64 } else { 1500 } {
+            let h = if every { k } else { (u128::from(rng.next_u64()) % c.size()) as u64 };
+            let slots = c.invert_slots(h).unwrap();
+            assert_eq!(slots, part::product_invert(c, h), "{c:?} at {h}");
+            assert_eq!(c.index_slots(&slots).unwrap(), h, "{c:?} at {h}");
+            checked += 1;
+        }
+    }
+    assert!(checked > 20_000, "only {checked} cells checked");
+}
+
+/// A Z-order curve whose tree takes two binary splits at a time.
+#[derive(Debug)]
+struct Quaternary(ZCurve);
+
+impl crate::tree::IndexTree for Quaternary {
+    fn size(&self) -> u128 {
+        1 << self.0.total_bits()
+    }
+    fn root(&self) -> crate::tree::Node {
+        self.0.tree().unwrap().root()
+    }
+    fn children(&self, node: &crate::tree::Node, out: &mut Vec<crate::tree::Node>) {
+        let tree = self.0.tree().unwrap();
+        let mut halves = Vec::new();
+        tree.children(node, &mut halves);
+        halves.iter().for_each(|h| tree.children(h, out));
+    }
+    fn region(&self, node: &crate::tree::Node) -> crate::tree::Region {
+        self.0.tree().unwrap().region(node)
+    }
+}
+
+impl Curve for Quaternary {
+    fn family(&self) -> CurveFamily {
+        CurveFamily::Custom
+    }
+    fn precisions(&self) -> &[u32] {
+        self.0.precisions()
+    }
+    fn index(&self, p: &[u64]) -> Result<u64> {
+        self.0.index(p)
+    }
+    fn invert(&self, i: u64) -> Result<Vec<u64>> {
+        self.0.invert(i)
+    }
+    fn tree(&self) -> Option<&dyn crate::tree::IndexTree> {
+        Some(self)
+    }
+    fn ranges(&self, q: &OrdinalBox, h: &RangeComputeHints) -> Result<Vec<IndexRange>> {
+        self.0.ranges(q, h)
+    }
+}
+
+#[test]
+fn custom_trees_of_any_fanout_plan_what_they_index() {
+    let quad = ComposedCurve::with_curve(Box::new(Quaternary(ZCurve::new(&[2, 2]).unwrap())), vec![cells("a", 4), cells("b", 4)]).unwrap();
+    let c = ComposedCurve::z_order(vec![quad.into(), cells("t", 16)]).unwrap();
+    let mut rng = SplitMix64::new(404);
+    for _ in 0..200 {
+        let q = random_query(&mut rng, &c);
+        let ranges = c.ranges(&q, Some(&RangeComputeHints::unbounded())).unwrap();
+        for h in target(&c, &q) {
+            assert!(ranges.iter().any(|r| r.contains(h)), "{h} missed for {q:?}");
+        }
+    }
+}

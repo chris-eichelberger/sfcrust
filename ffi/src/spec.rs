@@ -11,7 +11,7 @@
 //! cells  := integer | integer "^" integer
 //! ```
 //!
-//! For example `z(t:0:168:168, h(lon:-180:180:2^16, lat:-90:90:2^16))`.
+//! For example `r(t:0:168:168, h(lon:-180:180:2^16, lat:-90:90:2^16))`.
 //! Whitespace between tokens is ignored.
 //!
 //! A tiling has `levels` subdivisions; its dimensions' cells are the fine grid

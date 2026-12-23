@@ -8,7 +8,8 @@ Build the native library first (cargo build --release -p sfcurve-ffi), or point
 SFCURVE_LIB at it. Requires matplotlib.
 
 Writes one image per tile system (its path, and its nested tiles), one of the
-same query planned on all six, and one per composition.
+same query planned on all six, one per composition, and one of four curves cut
+into shards.
 """
 
 import os
@@ -166,6 +167,77 @@ def draw_queries(out, budget=12):
     plt.close(fig)
 
 
+SHARDED = [
+    ("Row-major", "r(x:0:1:32, y:0:1:32)"),
+    ("Z-order", "z(x:0:1:32, y:0:1:32)"),
+    ("Hilbert", "h(x:0:1:32, y:0:1:32)"),
+    ("Sierpinski", "sierpinski(10, x:0:1:2^10, y:0:1:2^10)"),
+]
+
+
+def sides(polygon):
+    """A cell's sides, each the same whichever cell it is seen from."""
+    ends = [tuple(round(v, 6) for v in corner) for corner in polygon]
+    return [tuple(sorted(side)) for side in zip(ends, ends[1:] + ends[:1])]
+
+
+def draw_shards(out, shards=10):
+    fig, axes = plt.subplots(1, len(SHARDED), figsize=(14, 4.7), dpi=130)
+    fig.subplots_adjust(left=0.02, right=0.98, top=0.76, bottom=0.02, wspace=0.06)
+    for ax, (title, text) in zip(axes, SHARDED):
+        with sfcurve.Curve(text) as curve:
+            cells = [curve.outlines(i) for i in range(curve.size)]
+            if cells[0]:
+                cells = [c[0] for c in cells]
+            else:  # a curve over boxes: draw each cell from its centre
+                half = 0.5 / 32
+                centres = [curve.invert(i) for i in range(curve.size)]
+                cells = [[(x + a * half, y + b * half) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+                         for x, y in centres]
+        shard = [i * shards // len(cells) for i in range(len(cells))]
+        owners = {}
+        for i, cell in enumerate(cells):
+            for side in sides(cell):
+                owners.setdefault(side, []).append(i)
+        near = {i: set() for i in range(len(cells))}
+        border, length = [], 0.0
+        for side, who in owners.items():
+            if len(who) == 2 and shard[who[0]] == shard[who[1]]:
+                near[who[0]].add(who[1])
+                near[who[1]].add(who[0])
+            else:
+                border.append(side)
+                (ax0, ay0), (ax1, ay1) = side
+                length += len(who) * ((ax0 - ax1) ** 2 + (ay0 - ay1) ** 2) ** 0.5
+        parts, seen = [], set()
+        for i in range(len(cells)):
+            if i not in seen:
+                part, stack = [], [i]
+                seen.add(i)
+                while stack:
+                    j = stack.pop()
+                    part.append(j)
+                    fresh = near[j] - seen
+                    seen |= fresh
+                    stack += fresh
+                parts.append(part)
+        shade = [RAMP(0.15 + 0.85 * k / (shards - 1)) for k in shard]
+        ax.add_collection(PolyCollection(cells, facecolors=shade, edgecolors=shade, linewidths=0.4, zorder=1))
+        ax.add_collection(LineCollection(border, colors="white", linewidths=2.2, zorder=2))
+        for part in parts:
+            centres = [middle(cells[i]) for i in part]
+            rim = [middle(s) for i in part for s in sides(cells[i]) if s in set(border)]
+            at = max(centres, key=lambda p: min((p[0] - x) ** 2 + (p[1] - y) ** 2 for x, y in rim))
+            ax.text(*at, str(shard[part[0]]), color="white", fontsize=11, ha="center", va="center", weight="bold", zorder=3)
+        bare(ax, cells)
+        square = 4 * (1 / shards) ** 0.5 * shards
+        split = "no shard split" if len(parts) == shards else f"{len(parts) - shards} split in two"
+        ax.set_title(f"{title}\nborders {length / square:.2f} × a square's, {split}", color=TEXT, fontsize=10.5)
+    fig.text(0.02, 0.965, f"A square cut into {shards} equal shards", color=TEXT, fontsize=15, ha="left", va="top")
+    fig.savefig(os.path.join(out, "shards.png"), facecolor="white")
+    plt.close(fig)
+
+
 COMPOSED = [
     ("r_t_gosper", "r(t:0:3:3, {})", "gosper", 2, "Row-major(t, Gosper(x, y))", 3),
     ("z_t_dragon", "z(t:0:4:4, {})", "dragon", 7, "Z-order(t, dragon(x, y))", 4),
@@ -210,7 +282,8 @@ def main():
     draw_queries(out)
     for name, outer, system, levels, title, slices in COMPOSED:
         draw_composed(name, outer, system, levels, title, slices, out)
-    print(f"wrote {len(SYSTEMS) + 1 + len(COMPOSED)} images to {out}")
+    draw_shards(out)
+    print(f"wrote {len(SYSTEMS) + 2 + len(COMPOSED)} images to {out}")
 
 
 if __name__ == "__main__":

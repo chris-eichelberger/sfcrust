@@ -216,3 +216,88 @@ fn skip_scan_and_planner_choice_through_the_public_api() {
     let plan = c.plan(&query, Some(&RangeComputeHints::unbounded())).unwrap();
     assert_eq!(first, plan.ranges[0].lower);
 }
+
+fn cells(name: &str, n: u64) -> sfcurve::compose::Component {
+    Dimension::with_cells(name, 0.0, n as f64, n).unwrap().into()
+}
+
+/// Boxes of leaf cells of `curve`, as inclusive corners.
+fn boxes(curve: &ComposedCurve) -> Vec<(Vec<u64>, Vec<u64>)> {
+    let mut state = 9u64;
+    let mut below = |n: u64| {
+        state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        (state >> 33) % n
+    };
+    (0..300)
+        .map(|_| {
+            let ends = curve.leaves().iter().map(|d| (below(d.cells()), below(d.cells()))).collect::<Vec<_>>();
+            (ends.iter().map(|e| e.0.min(e.1)).collect(), ends.iter().map(|e| e.0.max(e.1)).collect())
+        })
+        .collect()
+}
+
+/// Whether every cell of a box lies between the indices of its corners.
+fn corners_bracket(curve: &ComposedCurve) -> bool {
+    boxes(curve).iter().all(|(lo, hi)| {
+        let (first, last) = (curve.index_ordinals(lo).unwrap(), curve.index_ordinals(hi).unwrap());
+        (0..curve.size() as u64).all(|i| {
+            let inside = curve.invert_ordinals(i).is_ok_and(|o| o.iter().zip(lo.iter().zip(hi)).all(|(v, (a, b))| a <= v && v <= b));
+            !inside || (first <= i && i <= last)
+        })
+    })
+}
+
+#[test]
+fn z_order_brackets_a_box_by_its_corners() {
+    // So one BETWEEN on the two corners' indices finds every match.
+    let z = |c| ComposedCurve::z_order(c).unwrap();
+    assert!(corners_bracket(&z(vec![cells("x", 16), cells("y", 16)])));
+    assert!(corners_bracket(&z(vec![cells("x", 7), cells("y", 24), cells("t", 3)])));
+    let nested = z(vec![cells("x", 5), cells("y", 8)]);
+    assert!(corners_bracket(&ComposedCurve::row_major(vec![cells("t", 6), nested.into()]).unwrap()));
+    // Curves that turn give no such promise.
+    assert!(!corners_bracket(&ComposedCurve::hilbert(vec![cells("x", 16), cells("y", 16)]).unwrap()));
+    assert!(!corners_bracket(&ComposedCurve::peano(vec![cells("x", 9), cells("y", 9)]).unwrap()));
+}
+
+#[test]
+fn dividing_a_hexagon_index_gives_its_parent_tile() {
+    use sfcurve::{TileCurve, TileSystem};
+    let curve = TileCurve::new(TileSystem::Gosper, 4, 2000, 2000).unwrap();
+    // Centres of the 49 cells that share index / 49 stay within one tile's
+    // width; those of any other parent's lie apart on average.
+    let centre = |i: u64| {
+        let p = curve.outline(i).unwrap();
+        let n = p.len() as f64;
+        (p.iter().map(|c| c.0).sum::<f64>() / n, p.iter().map(|c| c.1).sum::<f64>() / n)
+    };
+    let apart = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1);
+    let cell = apart(centre(0), centre(1));
+    for parent in 0..curve.size() as u64 / 49 {
+        let mine: Vec<_> = (parent * 49..(parent + 1) * 49).map(centre).collect();
+        let widest = mine.iter().flat_map(|&a| mine.iter().map(move |&b| apart(a, b))).fold(0.0, f64::max);
+        assert!(widest < 8.0 * cell, "parent {parent} spans {} cells", widest / cell);
+    }
+}
+
+#[test]
+fn hexagons_have_six_equally_distant_neighbours() {
+    use sfcurve::{TileCurve, TileSystem};
+    let curve = TileCurve::new(TileSystem::Gosper, 3, 1000, 1000).unwrap();
+    let corners: Vec<Vec<(f64, f64)>> = (0..curve.size() as u64).map(|i| curve.outline(i).unwrap()).collect();
+    let centre = |p: &Vec<(f64, f64)>| (p.iter().map(|c| c.0).sum::<f64>() / 6.0, p.iter().map(|c| c.1).sum::<f64>() / 6.0);
+    let near = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1) < 1e-9;
+    let mut inner = 0;
+    for a in &corners {
+        let touching: Vec<f64> = corners
+            .iter()
+            .filter(|b| *b != a && a.iter().filter(|&&p| b.iter().any(|&q| near(p, q))).count() == 2)
+            .map(|b| (centre(a).0 - centre(b).0).hypot(centre(a).1 - centre(b).1))
+            .collect();
+        if touching.len() == 6 {
+            inner += 1;
+            assert!(touching.iter().all(|d| (d - touching[0]).abs() < 1e-6), "{touching:?}");
+        }
+    }
+    assert!(inner > 200, "only {inner} cells have all their neighbours");
+}

@@ -20,6 +20,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 
+use super::runs::span_split;
 use super::{padded_region, Component, ComposedCurve, Extent, HullPlanner, Kind, Schedule, Tiling};
 use crate::compose::ComposedPlanner;
 use crate::engine::{refine_and_select, Cell, Mark, Matcher, Plan, PlanStats, Refine};
@@ -217,7 +218,8 @@ impl Ctx {
         }
     }
 
-    /// A context for walking structure only, with no query.
+    /// A context for walking structure only, with no query (for tests).
+    #[cfg(test)]
     pub(crate) fn structural() -> Self {
         Self::new(Vec::new(), Vec::new(), Predicate::Intersects, false)
     }
@@ -257,20 +259,13 @@ fn overlap(a: u64, b: u64, q: (u64, u64)) -> u128 {
     }
 }
 
-/// Splits a span: in thirds when its length is a power of three, otherwise
-/// in balanced halves with the smaller share first.
-fn halves(a: u64, b: u64, out: &mut Vec<State>) {
+/// Splits a span by [`span_split`].
+fn split_span(a: u64, b: u64, out: &mut Vec<State>) {
     if a < b {
-        let len = u128::from(b - a) + 1;
-        if super::is_power_of(len, 3) {
-            let third = (len / 3) as u64;
-            for k in 0..3 {
-                out.push(State::Span(a + k * third, a + (k + 1) * third - 1));
-            }
-        } else {
-            let half = u128::from(b - a).div_ceil(2) as u64;
-            out.push(State::Span(a, a + half - 1));
-            out.push(State::Span(a + half, b));
+        let (parts, part) = span_split(u128::from(b - a) + 1);
+        for k in 0..parts as u64 {
+            let lo = a + k * part as u64;
+            out.push(State::Span(lo, if k + 1 == parts as u64 { b } else { lo + part as u64 - 1 }));
         }
     }
 }
@@ -346,7 +341,7 @@ impl Component {
 
     fn children(&self, state: &State, ctx: &Ctx, out: &mut Vec<State>) {
         match (self, state) {
-            (_, State::Span(a, b)) => halves(*a, *b, out),
+            (_, State::Span(a, b)) => split_span(*a, *b, out),
             (Self::Extent(e), State::Extent(node)) => {
                 let mut nodes = Vec::new();
                 e.curve().children(node, &mut nodes);
@@ -456,19 +451,10 @@ impl ComposedCurve {
         }
     }
 
-    /// The slot a combinator splits next: the longest open run for Z-order
-    /// (ties to the last), the first open run for row-major.
+    /// The slot a combinator splits next.
     fn pick(&self, schedule: Schedule, slots: Ids, ctx: &Ctx) -> Option<usize> {
-        let lens = (0..slots.len as usize).map(|k| (k, ctx.get(ctx.slot(slots, k)).run().1)).filter(|&(_, l)| l > 1);
-        match schedule {
-            Schedule::Interleave => lens
-                .fold(None, |best: Option<(usize, u128)>, (j, l)| match best {
-                    Some((_, bl)) if bl > l => best,
-                    _ => Some((j, l)),
-                })
-                .map(|(j, _)| j),
-            Schedule::Concat => lens.map(|(j, _)| j).next(),
-        }
+        let lens = (0..slots.len as usize).map(|k| (k, ctx.get(ctx.slot(slots, k)).run().1));
+        schedule.pick(lens.filter(|&(_, len)| len > 1)).map(|(j, _)| j)
     }
 
     pub(crate) fn children(&self, state: &State, ctx: &Ctx, out: &mut Vec<State>) {
@@ -681,7 +667,9 @@ impl ComposedCurve {
     }
 }
 
-/// Descends a combinator's tree to the leaf whose slots hold `slots`.
+/// Descends a combinator's tree to the leaf whose slots hold `slots` (for
+/// tests, as a check on the arithmetic that indexing uses).
+#[cfg(test)]
 pub(crate) fn product_index(curve: &ComposedCurve, slots: &[u64]) -> u64 {
     let ctx = Ctx::structural();
     let mut state = curve.root_state(&ctx);
@@ -702,7 +690,9 @@ pub(crate) fn product_index(curve: &ComposedCurve, slots: &[u64]) -> u64 {
     }
 }
 
-/// Descends a combinator's tree to the leaf at `index`; returns its slots.
+/// Descends a combinator's tree to the leaf at `index`; returns its slots
+/// (for tests).
+#[cfg(test)]
 pub(crate) fn product_invert(curve: &ComposedCurve, index: u64) -> Vec<u64> {
     let ctx = Ctx::structural();
     let mut state = curve.root_state(&ctx);

@@ -85,6 +85,11 @@ impl XzCurve {
         self.subtree[self.resolution as usize + 1]
     }
 
+    /// Elements in the subtree of an element at `level`, itself included.
+    pub(crate) fn elements_from(&self, level: u32) -> u128 {
+        self.subtree[(self.resolution - level) as usize + 1]
+    }
+
     fn fanout(&self) -> u64 {
         1 << self.dims
     }

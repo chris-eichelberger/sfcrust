@@ -18,6 +18,7 @@ mod diagnostics;
 mod extent;
 mod part;
 mod planner;
+mod runs;
 mod tiling;
 
 pub use analysis::{Estimate, QueryProfile};
@@ -131,11 +132,25 @@ pub(crate) enum Schedule {
     Concat,
 }
 
+impl Schedule {
+    /// The slot to split next, from the slots that still can: the longest run
+    /// for Z-order (ties to the last), the first for row-major.
+    pub(crate) fn pick(self, mut open: impl Iterator<Item = (usize, u128)>) -> Option<(usize, u128)> {
+        match self {
+            Self::Interleave => open.fold(None, |best: Option<(usize, u128)>, (j, len)| match best {
+                Some((_, longest)) if longest > len => best,
+                _ => Some((j, len)),
+            }),
+            Self::Concat => open.next(),
+        }
+    }
+}
+
 /// What orders a composed curve's slots.
 pub(crate) enum Kind {
     /// Z-order or row-major over the children's index trees, by cardinality.
-    /// `raw` is the equivalent bit-level curve when every cardinality is a
-    /// power of two; it gives the same indices, faster.
+    /// `raw` is the equivalent bit-level curve, when there is one; it gives
+    /// the same indices, faster.
     Combinator { schedule: Schedule, raw: Option<Box<dyn Curve>> },
     /// A curve with an index tree, over slot ordinals padded to its
     /// precisions. `aligned[j]` says whether nested slot `j` can be refined
@@ -239,7 +254,9 @@ impl ComposedCurve {
     }
 
     fn combinator(schedule: Schedule, family: CurveFamily, components: Vec<Component>) -> Result<Self> {
-        let bits: Option<Vec<u32>> = components.iter().map(Component::bits).collect();
+        // Row-major order does not depend on how its slots split; Z-order does.
+        let bitwise = |c: &Component| c.bits().filter(|_| schedule == Schedule::Concat || c.halves());
+        let bits: Option<Vec<u32>> = components.iter().map(bitwise).collect();
         let raw = match bits {
             Some(bits) => Some(family.build(&bits)?),
             None => None,
@@ -313,7 +330,7 @@ impl ComposedCurve {
 
     /// The raw curve over the slot ordinals, if there is one. Z-order and
     /// row-major compositions have one only when every cardinality is a power
-    /// of two.
+    /// of two (and, for Z-order, no nested custom curve splits otherwise).
     pub fn curve(&self) -> Option<&dyn Curve> {
         match &self.kind {
             Kind::Combinator { raw, .. } => raw.as_deref(),
@@ -614,7 +631,7 @@ impl ComposedCurve {
     pub(crate) fn index_slots(&self, slots: &[u64]) -> Result<u64> {
         match &self.kind {
             Kind::Combinator { raw: Some(raw), .. } => raw.index(slots),
-            Kind::Combinator { raw: None, .. } => Ok(part::product_index(self, slots)),
+            Kind::Combinator { raw: None, schedule } => Ok(runs::index(self, *schedule, slots)),
             Kind::Transform { curve, .. } | Kind::Opaque { curve } => curve.index(slots),
         }
     }
@@ -622,7 +639,7 @@ impl ComposedCurve {
     pub(crate) fn invert_slots(&self, index: u64) -> Result<Vec<u64>> {
         match &self.kind {
             Kind::Combinator { raw: Some(raw), .. } => raw.invert(index),
-            Kind::Combinator { raw: None, .. } => Ok(part::product_invert(self, index)),
+            Kind::Combinator { raw: None, schedule } => Ok(runs::invert(self, *schedule, index)),
             Kind::Transform { curve, .. } | Kind::Opaque { curve } => curve.invert(index),
         }
     }
