@@ -95,6 +95,7 @@ for name, args, res in [
     ("sfc_matcher_free", [_P], None),
     ("sfc_curve_diagnostics", [_P], _P),
     ("sfc_curve_describe", [_P], _P),
+    ("sfc_curve_outlines", [_P, ctypes.c_uint64], _P),
     ("sfc_string_free", [_P], None),
 ]:
     fn = getattr(_lib, name)
@@ -189,6 +190,15 @@ class Curve:
         out = (ctypes.c_double * self._n)()
         _check(_lib.sfc_curve_invert(self._live(), index, out, self._n))
         return list(out)
+
+    def outlines(self, index: int) -> List[List[Tuple[float, float]]]:
+        """The corners of the tiles ``index`` falls in, one polygon per tiling
+        (``gosper(...)``, ``dragon(...)`` and so on) in the composition."""
+        p = _lib.sfc_curve_outlines(self._live(), index)
+        if not p:
+            raise _error()
+        return [[tuple(map(float, corner.split(" "))) for corner in line.split("\t")]
+                for line in _take_string(p).splitlines()]
 
     def _flat(self, query):
         boxes = _boxes(query)

@@ -133,6 +133,14 @@ impl Curve {
             .collect()
     }
 
+    /// The corners of the tiles that `index` falls in: one line per tiling in
+    /// the composition, as `x y` pairs separated by tabs.
+    pub fn outlines(&self, index: u64) -> Result<String, String> {
+        let polygons = self.inner.outlines(index).map_err(|e| e.to_string())?;
+        let line = |p: &Vec<(f64, f64)>| p.iter().map(|(x, y)| format!("{x} {y}")).collect::<Vec<_>>().join("\t") + "\n";
+        Ok(polygons.iter().map(line).collect())
+    }
+
     /// One line per leaf: name, min, max and cells, tab-separated.
     pub fn describe(&self) -> String {
         self.inner
@@ -195,5 +203,9 @@ mod tests {
         assert!(c.index_extent(&[0.0], &[0.0, 1.0]).is_err());
         assert!(Curve::new("nope").is_err());
         assert!(c.describe().starts_with("x\t0\t1\t16\n"));
+        assert_eq!(c.outlines(3).unwrap(), "");
+        assert!(c.outlines(256).is_err());
+        let s = Curve::new("sierpinski(1, x:0:1:64, y:0:1:64)").unwrap();
+        assert_eq!(s.outlines(0).unwrap().trim_end().split('\t').count(), 3);
     }
 }

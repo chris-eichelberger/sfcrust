@@ -8,6 +8,7 @@ mod m5;
 mod m6;
 mod m7;
 mod p3;
+mod tiles;
 
 fn dim(name: &str, bits: u32) -> Component {
     Dimension::new(name, 0.0, 100.0, bits).unwrap().into()

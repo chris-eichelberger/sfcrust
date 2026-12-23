@@ -94,6 +94,14 @@ public final class CurveTest {
             check(c.ranges(box, 0).stream().anyMatch(r -> r.contains(track)), "extent found");
             check(c.diagnostics().stream().anyMatch(d -> d.kind().equals("BoundingRegions")), "extent diagnostic");
         }
+        try (Curve c = new Curve("z(t:0:8:8, gosper(4, x:0:1:400, y:0:1:400))")) {
+            long i = c.index(3.5, 0.4, 0.6);
+            check(c.index(c.invert(i)) == i, "tiling round trip");
+            check(c.outlines(i).size() == 1 && c.outlines(i).get(0).length == 6, "a hexagon");
+            double[][] box = {{3.0, 4.0}, {0.3, 0.5}, {0.5, 0.7}};
+            check(c.ranges(box, 32).stream().anyMatch(r -> r.contains(i)), "tiling plan");
+            throwsIllegalArgument(() -> c.outlines(-1L), "");
+        }
         throwsIllegalArgument(() -> new Curve("q(x:0:1:4)"), "unknown curve family");
         try (Curve c = new Curve(small)) {
             throwsIllegalArgument(() -> c.index(1.0), "expected 3");

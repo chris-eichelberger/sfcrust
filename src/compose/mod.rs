@@ -2,9 +2,9 @@
 //!
 //! A [`ComposedCurve`] pairs a raw [`Curve`] with one [`Component`] per curve
 //! dimension. A component is a user-space [`Dimension`], an [`Extent`] that
-//! stores boxes over several dimensions in XZ order, or a nested composed
-//! curve; the index of either of the last two becomes one ordinal input of
-//! its parent.
+//! stores boxes over several dimensions in XZ order, a [`Tiling`] of a plane
+//! by hexagons, dragon tiles or triangles, or a nested composed curve; the
+//! index of any of the last three becomes one ordinal input of its parent.
 //! This is "vertical" growth, as opposed to adding dimensions to a single
 //! curve.
 //!
@@ -18,11 +18,13 @@ mod diagnostics;
 mod extent;
 mod part;
 mod planner;
+mod tiling;
 
 pub use analysis::{Estimate, QueryProfile};
 pub use diagnostics::{Diagnostic, DiagnosticKind, Severity};
 pub use extent::Extent;
 pub use planner::{ComposedPlanner, HullPlanner, TreePlanner};
+pub use tiling::Tiling;
 
 use std::fmt;
 use std::sync::Arc;
@@ -44,6 +46,9 @@ pub enum Component {
     /// Boxes over several dimensions, stored in XZ order; the element index
     /// is used as an ordinal.
     Extent(Extent),
+    /// Points of a plane, indexed by non-rectangular tiles; the tile index is
+    /// used as an ordinal.
+    Tiling(Tiling),
 }
 
 impl Component {
@@ -53,6 +58,7 @@ impl Component {
             Self::Dimension(d) => u128::from(d.cells()),
             Self::Curve(c) => c.size(),
             Self::Extent(e) => e.curve().size(),
+            Self::Tiling(t) => t.curve().size(),
         }
     }
 
@@ -75,6 +81,7 @@ impl Component {
             Self::Dimension(_) => 1,
             Self::Curve(c) => c.leaf_count(),
             Self::Extent(e) => e.dimensions().len(),
+            Self::Tiling(t) => t.dimensions().len(),
         }
     }
 
@@ -85,6 +92,7 @@ impl Component {
             Self::Dimension(d) => is_power_of(u128::from(d.cells()), radix),
             Self::Curve(c) => c.splits_in(radix),
             Self::Extent(_) => false,
+            Self::Tiling(t) => t.curve().system().split_radix() == radix,
         }
     }
 }
@@ -98,6 +106,12 @@ impl From<Dimension> for Component {
 impl From<Extent> for Component {
     fn from(e: Extent) -> Self {
         Self::Extent(e)
+    }
+}
+
+impl From<Tiling> for Component {
+    fn from(t: Tiling) -> Self {
+        Self::Tiling(t)
     }
 }
 
@@ -241,6 +255,7 @@ impl ComposedCurve {
             .map(|(c, card)| match c {
                 Component::Dimension(_) => true,
                 Component::Extent(_) => false,
+                Component::Tiling(_) => radix.is_some_and(|r| c.splits_in(r) && c.cardinality() == card),
                 Component::Curve(child) => radix
                     .is_some_and(|r| !child.is_opaque() && c.splits_in(r) && c.cardinality() == card),
             })
@@ -389,15 +404,17 @@ impl ComposedCurve {
 
     /// Leaf ordinals of the cell at `index`; [`SfcError::DeadCell`] if no
     /// record can take it. For extent leaves, the lower corner of the XZ
-    /// element.
+    /// element; for tiling leaves, a point near the tile's centre.
     pub fn invert_ordinals(&self, index: u64) -> Result<Vec<u64>> {
-        Ok(self.invert_bounds(index)?.into_iter().map(|(lo, _)| lo).collect())
+        Ok(self.invert_bounds(index, true)?.into_iter().map(|(lo, _)| lo).collect())
     }
 
     /// Centre of the cell at `index`, one value per leaf; for extent leaves,
-    /// the centre of the XZ element's enlarged box.
+    /// the centre of the XZ element's enlarged box; for tiling leaves, a point
+    /// near the centre of the tile, or of what the dimensions' ranges leave
+    /// of it.
     pub fn invert(&self, index: u64) -> Result<Vec<f64>> {
-        let bounds = self.invert_bounds(index)?;
+        let bounds = self.invert_bounds(index, true)?;
         Ok(self
             .leaves()
             .iter()
@@ -408,18 +425,46 @@ impl ComposedCurve {
 
     /// Bounds of the cell at `index`, one `(min, max)` per leaf; for extent
     /// leaves, the XZ element's enlarged box, which holds every record
-    /// stored there.
+    /// stored there; for tiling leaves, the box around the tile.
     pub fn invert_cells(&self, index: u64) -> Result<Vec<(f64, f64)>> {
-        let bounds = self.invert_bounds(index)?;
+        let bounds = self.invert_bounds(index, false)?;
         Ok(self.leaves().iter().zip(bounds).map(|(d, (a, b))| (d.cell(a).0, d.cell(b).1)).collect())
     }
 
-    fn invert_bounds(&self, index: u64) -> Result<Vec<(u64, u64)>> {
+    /// For each [`Tiling`] in the composition, depth-first, the corners of
+    /// the tile that `index` falls in, in user space. Tiles at the edge, and
+    /// dead ones, reach outside their dimensions' ranges.
+    pub fn outlines(&self, index: u64) -> Result<Vec<Vec<(f64, f64)>>> {
+        if u128::from(index) >= self.size {
+            return Err(SfcError::IndexOutOfRange { index, max: (self.size - 1) as u64 });
+        }
+        let mut out = Vec::new();
+        self.collect_outlines(index, index, &mut out)?;
+        Ok(out)
+    }
+
+    fn collect_outlines(&self, root_index: u64, index: u64, out: &mut Vec<Vec<(f64, f64)>>) -> Result<()> {
+        for (c, ordinal) in self.components.iter().zip(self.invert_slots(index)?) {
+            if u128::from(ordinal) >= c.cardinality() {
+                return Err(SfcError::DeadCell(root_index));
+            }
+            match c {
+                Component::Tiling(t) => out.push(t.outline(ordinal)?),
+                Component::Curve(child) => child.collect_outlines(root_index, ordinal, out)?,
+                Component::Dimension(_) | Component::Extent(_) => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Ordinal bounds per leaf; with `points`, tiling leaves give a single
+    /// point in the tile instead of the box around it.
+    fn invert_bounds(&self, index: u64, points: bool) -> Result<Vec<(u64, u64)>> {
         if u128::from(index) >= self.size {
             return Err(SfcError::IndexOutOfRange { index, max: (self.size - 1) as u64 });
         }
         let mut out = Vec::with_capacity(self.leaf_count);
-        self.decode(index, index, &mut out)?;
+        self.decode(index, index, points, &mut out)?;
         Ok(out)
     }
 
@@ -518,6 +563,7 @@ impl ComposedCurve {
                 Component::Dimension(d) => out.push(d),
                 Component::Curve(child) => child.collect_leaves(out),
                 Component::Extent(e) => out.extend(e.dimensions()),
+                Component::Tiling(t) => out.extend(t.dimensions()),
             }
         }
     }
@@ -539,19 +585,24 @@ impl ComposedCurve {
             let n = c.leaf_count();
             let sub = &boxes[cursor..cursor + n];
             cursor += n;
+            let single = |j: usize, d: &Dimension| {
+                let (lo, hi) = sub[j];
+                if hi >= d.cells() {
+                    return Err(SfcError::OrdinalOutOfRange { dim: cursor - n + j, value: hi, max: d.cells() - 1 });
+                }
+                if lo != hi {
+                    return Err(SfcError::InvalidQuery(format!(
+                        "dimension '{}' indexes single values; the extent spans cells {lo} to {hi}",
+                        d.name()
+                    )));
+                }
+                Ok(lo)
+            };
             slots.push(match c {
-                Component::Dimension(d) => {
-                    let (lo, hi) = sub[0];
-                    if hi >= d.cells() {
-                        return Err(SfcError::OrdinalOutOfRange { dim: cursor - 1, value: hi, max: d.cells() - 1 });
-                    }
-                    if lo != hi {
-                        return Err(SfcError::InvalidQuery(format!(
-                            "dimension '{}' indexes single values; the extent spans cells {lo} to {hi}",
-                            d.name()
-                        )));
-                    }
-                    lo
+                Component::Dimension(d) => single(0, d)?,
+                Component::Tiling(t) => {
+                    let [x, y] = t.dimensions() else { unreachable!("tilings have two dimensions") };
+                    t.curve().index(&[single(0, x)?, single(1, y)?])?
                 }
                 Component::Curve(child) => child.encode(sub)?,
                 Component::Extent(e) => e.curve().index(sub)?,
@@ -576,14 +627,22 @@ impl ComposedCurve {
         }
     }
 
-    fn decode(&self, root_index: u64, index: u64, out: &mut Vec<(u64, u64)>) -> Result<()> {
+    fn decode(&self, root_index: u64, index: u64, points: bool, out: &mut Vec<(u64, u64)>) -> Result<()> {
         for (c, ordinal) in self.components.iter().zip(self.invert_slots(index)?) {
             if u128::from(ordinal) >= c.cardinality() {
                 return Err(SfcError::DeadCell(root_index));
             }
             match c {
                 Component::Dimension(_) => out.push((ordinal, ordinal)),
-                Component::Curve(child) => child.decode(root_index, ordinal, out)?,
+                Component::Curve(child) => child.decode(root_index, ordinal, points, out)?,
+                Component::Tiling(t) => {
+                    let held = if points {
+                        t.curve().point(ordinal)?.map(|p| p.map(|v| (v, v)))
+                    } else {
+                        t.curve().bounds(ordinal)?
+                    };
+                    out.extend(held.ok_or(SfcError::DeadCell(root_index))?);
+                }
                 Component::Extent(e) => match e.curve().bounds(ordinal)? {
                     crate::tree::Region::Bound { extent, .. } => out.extend(extent),
                     crate::tree::Region::Exact(_) => unreachable!("XZ regions are bounds"),

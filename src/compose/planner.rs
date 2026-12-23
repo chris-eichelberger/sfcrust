@@ -82,6 +82,21 @@ impl ComposedPlanner for HullPlanner {
                     exact &= ranges.len() == 1 && ranges[0].contained;
                     ranges.first().zip(ranges.last()).map(|(first, last)| (first.lower, last.upper))
                 }
+                Component::Tiling(t) => {
+                    let bounds = t
+                        .dimensions()
+                        .iter()
+                        .zip(sub)
+                        .map(|(d, &(lo, hi))| d.ordinal_interval(lo, hi))
+                        .collect::<Result<Option<Vec<_>>>>()?;
+                    let Some(bounds) = bounds else { return Ok(Vec::new()) };
+                    for (d, &q) in t.dimensions().iter().zip(sub) {
+                        exact &= !partly(d, q)?;
+                    }
+                    let ranges = t.curve().ranges(&OrdinalBox::from_bounds(&bounds)?, &hints.without_density())?;
+                    exact &= ranges.len() == 1 && ranges[0].contained;
+                    ranges.first().zip(ranges.last()).map(|(first, last)| (first.lower, last.upper))
+                }
             };
             let Some((a, b)) = interval else {
                 return Ok(Vec::new());

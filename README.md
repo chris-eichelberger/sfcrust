@@ -11,8 +11,10 @@ bindings for Python and Java.
 
 - **Native and self-contained.** No dependencies, and `#![forbid(unsafe_code)]`
   in the core crate.
-- **Five curve families.** Z-order (Morton), compact Hilbert, row-major,
-  Peano and XZ.
+- **Curves on boxes.** Z-order (Morton), compact Hilbert, row-major, Peano
+  and XZ.
+- **Curves on other tiles.** Hexagons (with the Gosper curve), dragon tiles
+  (with the Heighway dragon) and triangles (with the Sierpiński curve).
 - **Composition.** Nest curves and dimensions, such as time Z-ordered with a
   Hilbert curve over longitude and latitude. Compositions that defeat
   locality are reported as diagnostics.
@@ -35,6 +37,48 @@ Status: version 0.2.0. The API may change before 1.0.
 | Row-major | `RowMajorCurve` | any number; total bits ≤ 64 | power of two, may differ per dimension |
 | Peano | `PeanoCurve` | any number; dimensions × levels ≤ 40 | power of three, equal |
 | XZ (extents) | `XzCurve`, `XZ2`, `XZ3` | 1 to 3 (see [TODO](#todo)) | power of two, equal |
+
+### Hexagons, dragons and triangles
+
+`TileCurve` indexes a plane by tiles that are not boxes. Every tile, at every
+level, is one contiguous index run, so these curves plan, skip-scan and
+compose like the others.
+
+| System | Cells | Order | Subtiles per level | Levels |
+|---|---|---|---|---|
+| `Hexagon` | hexagons | digits (generalized balanced ternary) | 7 | 1 to 22 |
+| `Gosper` | hexagons | continuous: Gosper curve | 7 | 1 to 22 |
+| `Twindragon` | squares | digits in base −1 + i | 2 | 1 to 64 |
+| `Dragon` | squares | continuous: Heighway dragon | 2 | 2 to 64 |
+| `Triangle` | equilateral triangles | digits | 4 | 1 to 32 |
+| `Sierpinski` | right triangles | continuous: Sierpiński curve | 2 | 1 to 64 |
+
+- They are two-dimensional. For more dimensions, put a `compose::Tiling` in a
+  composition, such as time with a Gosper curve over x and y.
+- Points are given on a fine rectangular grid, which spans the largest
+  rectangle found inside the root tile. The rest of the root tile is dead index
+  space: none for `Sierpinski`, about half for hexagons and `Triangle`, and
+  almost nine tenths for the dragons. Dead tiles hold no records, so they
+  cost index bits (about three for the dragons), not reads.
+- Tiles are regular in the plane. If x and y have different units or spans,
+  tiles are stretched to match.
+- Counts in a plan's statistics (`matched`, `waste`) are estimates by area.
+  Ranges are always sound.
+
+```rust
+use sfcurve::compose::{ComposedCurve, Tiling};
+use sfcurve::{Dimension, TileSystem};
+
+let xy = Tiling::new(
+    TileSystem::Gosper,
+    8, // 7^8 hexagons
+    Dimension::new("x", 0.0, 100.0, 20)?, // rounded to 2^20 steps first
+    Dimension::new("y", 0.0, 100.0, 20)?,
+)?;
+let curve = ComposedCurve::z_order(vec![Dimension::with_cells("hour", 0.0, 168.0, 168)?.into(), xy.into()])?;
+let i = curve.index(&[36.5, 20.0, 70.0])?;
+let hexagon = &curve.outlines(i)?[0]; // its corners, in x and y
+```
 
 Inside a composition, a dimension may have any number of cells, not only a
 power of two or three. A composition's total cardinality must fit in 64 bits.
@@ -97,7 +141,7 @@ println!("{} ranges, {} values to scan", plan.ranges.len(), plan.stats.scanned);
 to reject a questionable layout outright. Diagnostics cover redundant
 nesting, row-major curves nested inside other curves, precision imbalance,
 duplicate dimensions, misaligned slots, dead cells from padding, opaque
-subtrees, bounding-region extents, and range amplification for a given query
+subtrees, bounding-region extents, dead tiles, and range amplification for a given query
 profile (`ComposedCurve::diagnose` with a `compose::QueryProfile`).
 
 ### Skip-scan
@@ -170,12 +214,15 @@ entry points. Bindings describe curves with a small spec language:
 
 ```
 curve := ("z" | "h" | "r" | "p") "(" item ("," item)* ")"
-item  := curve | "xz(" dim ("," dim)* ")" | dim
+item  := curve | "xz(" dim ("," dim)* ")" | tiling | dim
+tiling := ("hexagon" | "gosper" | "twindragon" | "dragon" | "triangle" | "sierpinski")
+          "(" levels "," dim "," dim ")"
 dim   := name ":" min ":" max ":" cells      cells := int | int "^" int
 ```
 
 For example, `z(hour:0:168:168, h(lon:-180:180:2^18, lat:-90:90:2^18))`, or
-`r(w:0:4:4, xz(x:0:16:16, y:0:16:16))` for an extent.
+`r(w:0:4:4, xz(x:0:16:16, y:0:16:16))` for an extent. A tiling can also be a
+whole spec: `gosper(5, x:0:1:2^20, y:0:1:2^20)`.
 
 Build the library with:
 
@@ -199,6 +246,9 @@ with sfcurve.Curve("z(hour:0:168:168, h(lon:-180:180:2^18, lat:-90:90:2^18))") a
     with curve.matcher(box) as m:
         first = m.next(0)
 ```
+
+Two scripts in `bindings/python/examples` draw the curves as PNGs (they need
+matplotlib): `draw_curves.py` and `draw_tiles.py`.
 
 ### Java
 
@@ -267,6 +317,7 @@ the bindings on JDK 11, 17 and 21.
 ```
 src/            core crate: curves, dimensions, index trees, planner engine
 src/compose/    composition, diagnostics, the composed planner, analysis
+src/tile.rs     hexagon, dragon and triangle curves
 src/geo.rs      SFCurve-style 2-D API
 ffi/            C ABI, JNI and the spec parser (the only unsafe code)
 bindings/       Python and Java packages and their tests

@@ -54,6 +54,13 @@ pub enum DiagnosticKind {
     /// elements, so a plan covers every element that may hold a match and
     /// ranges not marked contained need a residual filter.
     BoundingRegions,
+    /// A tiling component whose tiles do not all lie in its dimensions'
+    /// rectangle: index values no record can take, in thousandths. They cost
+    /// index space but no reads.
+    DeadTiles {
+        /// Dead share of the tiles, by area, in thousandths.
+        per_mille: u32,
+    },
     /// For a query profile given to
     /// [`ComposedCurve::diagnose`](super::ComposedCurve::diagnose): the static
     /// model predicts this many times the ranges of a flat Z-order
@@ -121,6 +128,7 @@ fn visit(node: &ComposedCurve, path: &str, is_root: bool, names: &mut HashSet<St
                 let oracle = match c {
                     Component::Curve(child) => !aligned[j] && !matches!(child.kind(), Kind::Opaque { .. }),
                     Component::Extent(_) => true,
+                    Component::Tiling(_) => !aligned[j],
                     Component::Dimension(_) => false,
                 };
                 if oracle {
@@ -137,7 +145,8 @@ fn visit(node: &ComposedCurve, path: &str, is_root: bool, names: &mut HashSet<St
         Kind::Combinator { .. } => {}
     }
 
-    if components.len() == 1 {
+    // A curve over one tiling is how a tiling is used on its own.
+    if components.len() == 1 && !(is_root && matches!(components[0], Component::Tiling(_))) {
         warn(
             DiagnosticKind::RedundantNesting,
             format!("{} curve has a single component and reorders nothing", family.name()),
@@ -178,6 +187,31 @@ fn visit(node: &ComposedCurve, path: &str, is_root: bool, names: &mut HashSet<St
                 }
             }
             Component::Curve(child) => visit(child, &child_path, false, names, out),
+            Component::Tiling(t) => {
+                for d in t.dimensions() {
+                    if !names.insert(d.name().to_string()) {
+                        out.push(Diagnostic {
+                            severity: Severity::Warning,
+                            kind: DiagnosticKind::DuplicateDimension(d.name().to_string()),
+                            path: child_path.clone(),
+                            message: format!("dimension '{}' appears more than once", d.name()),
+                        });
+                    }
+                }
+                let share = 1.0 - t.curve().live_cells() / t.curve().size() as f64;
+                let per_mille = (share * 1000.0).round().max(0.0) as u32;
+                if per_mille > 0 {
+                    out.push(Diagnostic {
+                        severity: Severity::Info,
+                        kind: DiagnosticKind::DeadTiles { per_mille },
+                        path: child_path,
+                        message: format!(
+                            "{} tiles do not form a rectangle; about {per_mille} per mille of them lie outside the dimensions' ranges",
+                            t.curve().system()
+                        ),
+                    });
+                }
+            }
             Component::Extent(e) => {
                 for d in e.dimensions() {
                     if !names.insert(d.name().to_string()) {

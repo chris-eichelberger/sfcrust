@@ -21,7 +21,7 @@
 //! composition's order costs a workload.
 
 use super::diagnostics::{Diagnostic, DiagnosticKind, Severity};
-use super::{Component, ComposedCurve, Kind, Schedule};
+use super::{Component, ComposedCurve, Kind, Schedule, Tiling};
 use crate::error::{Result, SfcError};
 use crate::tree::IndexTree;
 
@@ -120,6 +120,12 @@ impl Timeline {
             }
             Component::Extent(e) => {
                 Self::Extent { leaves: (first..*leaf).collect(), levels: e.curve().resolution(), level: 0 }
+            }
+            // Modelled as an interleaved grid of as many square cells.
+            Component::Tiling(t) => {
+                let side = tiles_per_side(t);
+                let kids = (first..*leaf).map(|leaf| Self::Leaf { leaf, cells: side, radix: 2, resolved: 1 }).collect();
+                Self::Combinator { schedule: Schedule::Interleave, kids, resolved: 1 }
             }
             Component::Curve(child) => {
                 let mut l = first;
@@ -233,6 +239,11 @@ fn leftmost_sections(tree: &dyn IndexTree) -> Option<Vec<Digit>> {
     Some(out)
 }
 
+/// Tiles across each side of a tiling's rectangle, were they square.
+fn tiles_per_side(t: &Tiling) -> u128 {
+    t.curve().live_cells().sqrt().ceil().max(1.0) as u128
+}
+
 /// Leaf facts the estimate needs.
 struct LeafInfo {
     cells: f64,
@@ -245,6 +256,10 @@ fn leaf_info(c: &ComposedCurve, out: &mut Vec<LeafInfo>) {
             Component::Dimension(d) => out.push(LeafInfo { cells: d.cells() as f64, extent: false }),
             Component::Extent(e) => {
                 out.extend(e.dimensions().iter().map(|d| LeafInfo { cells: d.cells() as f64, extent: true }))
+            }
+            Component::Tiling(t) => {
+                let cells = tiles_per_side(t) as f64;
+                out.extend(t.dimensions().iter().map(|_| LeafInfo { cells, extent: false }))
             }
             Component::Curve(child) => leaf_info(child, out),
         }

@@ -263,3 +263,15 @@ pub unsafe extern "system" fn Java_org_eichelberger_sfcurve_Native_diagnostics(e
 pub unsafe extern "system" fn Java_org_eichelberger_sfcurve_Native_describe(env: Env, _: JObject, c: i64) -> JObject {
     guard(env, ptr::null_mut(), || Ok(string_out(env, &curve(c)?.describe())))
 }
+
+/// # Safety
+/// Called by the JVM.
+#[no_mangle]
+pub unsafe extern "system" fn Java_org_eichelberger_sfcurve_Native_outlines(
+    env: Env,
+    _: JObject,
+    c: i64,
+    index: i64,
+) -> JObject {
+    guard(env, ptr::null_mut(), || Ok(string_out(env, &curve(c)?.outlines(index as u64)?)))
+}

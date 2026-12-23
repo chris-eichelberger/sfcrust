@@ -60,6 +60,26 @@ public final class Curve implements AutoCloseable {
         return Native.invert(live(), index);
     }
 
+    /**
+     * The corners of the tiles {@code index} falls in, as {@code {x, y}}
+     * pairs: one polygon per tiling ({@code gosper(...)}, {@code dragon(...)}
+     * and so on) in the composition.
+     */
+    public List<double[][]> outlines(long index) {
+        List<double[][]> out = new ArrayList<>();
+        for (String line : Native.outlines(live(), index).split("\n")) {
+            if (line.isEmpty()) continue;
+            String[] corners = line.split("\t");
+            double[][] polygon = new double[corners.length][];
+            for (int i = 0; i < corners.length; i++) {
+                String[] xy = corners[i].split(" ");
+                polygon[i] = new double[] {Double.parseDouble(xy[0]), Double.parseDouble(xy[1])};
+            }
+            out.add(polygon);
+        }
+        return out;
+    }
+
     private double[][] flatten(List<double[][]> boxes) {
         double[] lo = new double[boxes.size() * leaves];
         double[] hi = new double[boxes.size() * leaves];

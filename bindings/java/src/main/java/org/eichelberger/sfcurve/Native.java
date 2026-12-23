@@ -30,4 +30,5 @@ final class Native {
     static native void freeMatcher(long matcher);
     static native String diagnostics(long curve);
     static native String describe(long curve);
+    static native String outlines(long curve, long index);
 }

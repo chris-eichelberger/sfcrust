@@ -218,7 +218,7 @@ pub(super) fn run(s: &State) -> (u64, u128) {
     match s {
         State::Span(a, b) => (*a, u128::from(b - a) + 1),
         State::Product { lo, len, .. } => (*lo, *len),
-        State::Transform { node, .. } | State::Extent(node) => (node.lo, node.len()),
+        State::Transform { node, .. } | State::Extent(node) | State::Tile(node) => (node.lo, node.len()),
     }
 }
 

@@ -25,6 +25,10 @@
 //! contiguous index runs with exact regions, which planners walk instead of
 //! assuming bit boundaries.
 //!
+//! Hexagons, dragon tiles and triangles are not products of intervals, so
+//! they stand beside the raw curves: a [`TileCurve`] indexes points of a grid
+//! by tile, and a [`compose::Tiling`] makes one a component of a composition.
+//!
 //! The crate has no dependencies and no `unsafe` code.
 
 #![forbid(unsafe_code)]
@@ -45,6 +49,7 @@ mod range;
 mod rowmajor;
 mod scheduled;
 mod select;
+pub mod tile;
 pub mod tree;
 mod xz;
 mod zorder;
@@ -62,4 +67,5 @@ pub use xz::{Predicate, XzCurve, XZ2, XZ3};
 pub use density::{Density, Histogram, Uniform};
 pub use range::{Algorithm, Containment, CostModel, IndexRange, Priority, RangeComputeHints};
 pub use rowmajor::RowMajorCurve;
+pub use tile::{TileCurve, TileSystem};
 pub use zorder::{ZCurve, Z2, Z3};

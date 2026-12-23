@@ -20,7 +20,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 
-use super::{padded_region, Component, ComposedCurve, Extent, HullPlanner, Kind, Schedule};
+use super::{padded_region, Component, ComposedCurve, Extent, HullPlanner, Kind, Schedule, Tiling};
 use crate::compose::ComposedPlanner;
 use crate::engine::{refine_and_select, Cell, Mark, Matcher, Plan, PlanStats, Refine};
 use crate::error::Result;
@@ -60,6 +60,8 @@ pub(crate) enum State {
     Transform { node: Node, region: Ids, slots: Ids },
     /// A node of an extent's XZ tree.
     Extent(Node),
+    /// A node of a tiling's tree.
+    Tile(Node),
 }
 
 impl State {
@@ -67,7 +69,7 @@ impl State {
         match self {
             Self::Span(a, b) => (*a, u128::from(b - a) + 1),
             Self::Product { lo, len, .. } => (*lo, *len),
-            Self::Transform { node, .. } | Self::Extent(node) => (node.lo, node.len()),
+            Self::Transform { node, .. } | Self::Extent(node) | Self::Tile(node) => (node.lo, node.len()),
         }
     }
 }
@@ -310,11 +312,33 @@ impl Extent {
     }
 }
 
+impl Tiling {
+    fn counts(&self, node: &Node, ctx: &Ctx, leaf: usize) -> Counts {
+        let inner = ctx.inner[leaf..leaf + 2].iter().all(Option::is_some).then(|| &ctx.inner_flat[leaf..leaf + 2]);
+        let (lower, upper, valid) = self.curve().node_counts(node, &ctx.leaves[leaf..leaf + 2], inner);
+        Counts { lower, upper, valid }
+    }
+
+    /// Counts for the tile indices `[a, b]`, covered by maximal tiles.
+    fn cover(&self, node: &Node, a: u64, b: u64, ctx: &Ctx, leaf: usize) -> Counts {
+        if node.hi < a || node.lo > b {
+            return Counts::ZERO;
+        }
+        if a <= node.lo && node.hi <= b {
+            return self.counts(node, ctx, leaf);
+        }
+        let mut parts = Vec::new();
+        self.curve().children(node, &mut parts);
+        parts.iter().fold(Counts::ZERO, |acc, p| acc.plus(self.cover(p, a, b, ctx, leaf)))
+    }
+}
+
 impl Component {
     fn root_state(&self, ctx: &Ctx) -> State {
         match self {
             Self::Dimension(d) => State::Span(0, d.cells() - 1),
             Self::Extent(e) => State::Extent(IndexTree::root(e.curve())),
+            Self::Tiling(t) => State::Tile(t.curve().root()),
             Self::Curve(c) if c.is_opaque() => State::Span(0, (c.size() - 1) as u64),
             Self::Curve(c) => c.root_state(ctx),
         }
@@ -327,6 +351,11 @@ impl Component {
                 let mut nodes = Vec::new();
                 e.curve().children(node, &mut nodes);
                 out.extend(nodes.into_iter().map(State::Extent));
+            }
+            (Self::Tiling(t), State::Tile(node)) => {
+                let mut nodes = Vec::new();
+                t.curve().children(node, &mut nodes);
+                out.extend(nodes.into_iter().map(State::Tile));
             }
             (Self::Curve(c), _) => c.children(state, ctx, out),
             _ => unreachable!("state does not belong to this component"),
@@ -342,6 +371,7 @@ impl Component {
             },
             (Self::Curve(c), State::Span(a, b)) => sandwich(&ctx.opaque[&key(c)], *a, *b),
             (Self::Extent(e), State::Extent(node)) => e.counts(node, ctx, leaf),
+            (Self::Tiling(t), State::Tile(node)) => t.counts(node, ctx, leaf),
             (Self::Curve(c), _) => c.counts(state, ctx, leaf),
             _ => unreachable!("state does not belong to this component"),
         }
@@ -356,6 +386,7 @@ impl Component {
                 u128::from(b - a) + 1
             }
             Self::Extent(e) => e.counts(&IndexTree::root(e.curve()), ctx, leaf).upper,
+            Self::Tiling(t) => t.counts(&t.curve().root(), ctx, leaf).upper,
             Self::Curve(c) => c.matched(ctx, leaf),
         }
     }
@@ -379,6 +410,7 @@ impl Component {
             Self::Curve(c) if c.is_opaque() => self.counts(&State::Span(a, b), ctx, leaf),
             Self::Curve(c) => c.cover_from_root(a, b, ctx, leaf),
             Self::Extent(e) => e.cover(&IndexTree::root(e.curve()), a, b, ctx, leaf),
+            Self::Tiling(t) => t.cover(&t.curve().root(), a, b, ctx, leaf),
         };
         ctx.oracle.borrow_mut().insert(key, c);
         c
@@ -408,7 +440,7 @@ impl ComposedCurve {
                     .iter()
                     .zip(aligned)
                     .map(|(c, &al)| match c {
-                        Component::Curve(_) if al && !ctx.force_oracle => {
+                        Component::Curve(_) | Component::Tiling(_) if al && !ctx.force_oracle => {
                             let s = c.root_state(ctx);
                             ctx.alloc(s)
                         }
@@ -560,7 +592,7 @@ impl ComposedCurve {
     pub(crate) fn counts(&self, state: &State, ctx: &Ctx, leaf: usize) -> Counts {
         match state {
             State::Span(a, b) => sandwich(&ctx.opaque[&key(self)], *a, *b),
-            State::Extent(_) => unreachable!("extents are components, not curves"),
+            State::Extent(_) | State::Tile(_) => unreachable!("extents and tilings are components, not curves"),
             _ => {
                 let mut leaf = leaf;
                 let mut total = Counts::ONE;

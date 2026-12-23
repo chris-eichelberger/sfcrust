@@ -3,22 +3,34 @@
 //! ```text
 //! curve  := family "(" item ("," item)* ")"
 //! family := "z" | "h" | "r" | "p"          Z-order, compact Hilbert, row-major, Peano
-//! item   := curve | extent | dim
+//! item   := curve | extent | tiling | dim
 //! extent := "xz" "(" dim ("," dim)* ")"    boxes over the dims, in XZ order
+//! tiling := system "(" levels "," dim "," dim ")"
+//! system := "hexagon" | "gosper" | "twindragon" | "dragon" | "triangle" | "sierpinski"
 //! dim    := name ":" number ":" number ":" cells
 //! cells  := integer | integer "^" integer
 //! ```
 //!
 //! For example `z(t:0:168:168, h(lon:-180:180:2^16, lat:-90:90:2^16))`.
 //! Whitespace between tokens is ignored.
+//!
+//! A tiling has `levels` subdivisions; its dimensions' cells are the fine grid
+//! that values are rounded to, not the tiles. A tiling may also stand alone as
+//! the whole spec, as in `gosper(5, x:0:1:2^20, y:0:1:2^20)`.
 
-use sfcurve::compose::{Component, ComposedCurve, Extent};
-use sfcurve::Dimension;
+use sfcurve::compose::{Component, ComposedCurve, Extent, Tiling};
+use sfcurve::{Dimension, TileSystem};
 
 /// Parses a spec into a composed curve, or explains where it went wrong.
 pub fn parse(spec: &str) -> Result<ComposedCurve, String> {
     let mut p = Parser { s: spec.as_bytes(), at: 0 };
-    let curve = p.curve()?;
+    let system = p.word().parse::<TileSystem>().ok();
+    p.at = 0;
+    let curve = match system {
+        // A row-major curve over one component keeps its index.
+        Some(_) => ComposedCurve::row_major(vec![p.item()?]).map_err(|e| p.error(&e.to_string()))?,
+        None => p.curve()?,
+    };
     p.space();
     if p.at != p.s.len() {
         return Err(p.error("unexpected text after the curve"));
@@ -121,6 +133,20 @@ impl Parser<'_> {
         Ok(items)
     }
 
+    fn tiling(&mut self, system: TileSystem) -> Result<Tiling, String> {
+        self.expect(b'(')?;
+        let levels = self.integer()?;
+        let levels = u32::try_from(levels).map_err(|_| self.error("too many levels"))?;
+        let mut dim = || {
+            self.expect(b',')?;
+            let name = self.word().to_string();
+            self.dim_after_name(&name)
+        };
+        let (x, y) = (dim()?, dim()?);
+        self.expect(b')')?;
+        Tiling::new(system, levels, x, y).map_err(|e| self.error(&e.to_string()))
+    }
+
     fn item(&mut self) -> Result<Component, String> {
         let start = self.at;
         let word = self.word().to_string();
@@ -142,10 +168,13 @@ impl Parser<'_> {
                 self.expect(b')')?;
                 Ok(Extent::new(dims).map_err(|e| self.error(&format!("extent: {e}")))?.into())
             }
-            Some(b'(') => {
-                self.at = start;
-                Ok(self.curve()?.into())
-            }
+            Some(b'(') => match word.parse::<TileSystem>() {
+                Ok(system) => Ok(self.tiling(system)?.into()),
+                Err(_) => {
+                    self.at = start;
+                    Ok(self.curve()?.into())
+                }
+            },
             _ => Ok(self.dim_after_name(&word)?.into()),
         }
     }
@@ -157,7 +186,7 @@ impl Parser<'_> {
             "h" => ComposedCurve::hilbert,
             "r" => ComposedCurve::row_major,
             "p" => ComposedCurve::peano,
-            other => return Err(self.error(&format!("unknown curve family '{other}': use z, h, r or p"))),
+            other => return Err(self.error(&format!("unknown curve family '{other}': use z, h, r or p, or a tile system"))),
         };
         let items = self.items()?;
         build(items).map_err(|e| self.error(&format!("{family}(...): {e}")))
@@ -177,6 +206,10 @@ mod tests {
         assert_eq!(e.leaf_count(), 3);
         let p = parse("p(x:0:1:3^4,y:0:1:81)").unwrap();
         assert_eq!(p.size(), 81 * 81);
+        let g = parse(" gosper( 5, x:0:1:2^12, y:0:1:2^12 )").unwrap();
+        assert_eq!((g.size(), g.leaf_count()), (7u128.pow(5), 2));
+        let t = parse("z(t:0:24:16, dragon(8, x:0:1:2^10, y:0:1:2^10))").unwrap();
+        assert_eq!((t.size(), t.leaf_count()), (1 << 12, 3));
     }
 
     #[test]
@@ -191,6 +224,10 @@ mod tests {
             ("z(xz(x:0:1:4, y:0:1:8))", "extent"),
             ("z(x:0:1:4) extra", "unexpected text"),
             ("", "unknown curve family ''"),
+            ("gosper(x:0:1:4, y:0:1:4)", "expected an integer"),
+            ("gosper(3, x:0:1:2^10)", "expected ','"),
+            ("gosper(6, x:0:1:4, y:0:1:4)", "needs a grid of at least"),
+            ("z(t:0:1:4, dragon(99, x:0:1:4, y:0:1:4))", "2 to 64 levels"),
         ] {
             let err = parse(spec).unwrap_err();
             assert!(err.contains(needle), "{spec}: {err}");

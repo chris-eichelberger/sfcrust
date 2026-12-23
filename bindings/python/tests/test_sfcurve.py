@@ -70,6 +70,29 @@ class CurveTest(unittest.TestCase):
             self.assertFalse(any(r.lower <= track <= r.upper and r.contained for r in within))
             self.assertIn("BoundingRegions", {d.kind for d in c.diagnostics})
 
+    def test_tilings(self):
+        for system, levels, corners in [("hexagon", 3, 6), ("gosper", 3, 6), ("twindragon", 8, 4),
+                                        ("dragon", 8, 4), ("triangle", 4, 3), ("sierpinski", 8, 3)]:
+            with Curve(f"{system}({levels}, x:0:1:200, y:0:1:200)") as c:
+                live = set()
+                for i in range(c.size):
+                    try:
+                        x, y = c.invert(i)
+                    except SfcError:
+                        continue
+                    live.add(i)
+                    self.assertEqual(c.index([x, y]), i, system)
+                    (polygon,) = c.outlines(i)
+                    self.assertEqual(len(polygon), corners, system)
+                box = [(0.2, 0.6), (0.3, 0.5)]
+                hits = {i for r in c.ranges(box, max_ranges=None) for i in range(r.lower, r.upper + 1)}
+                inside = {i for i in live if all(lo <= v <= hi for v, (lo, hi) in zip(c.invert(i), box))}
+                self.assertTrue(inside and inside <= hits, system)
+        with Curve("z(t:0:8:8, dragon(6, x:0:1:64, y:0:1:64))") as c:
+            self.assertEqual(len(c.outlines(100)), 1)
+            with self.assertRaises(SfcError):
+                c.outlines(c.size)
+
     def test_errors_carry_messages(self):
         with self.assertRaisesRegex(SfcError, "unknown curve family"):
             Curve("q(x:0:1:4)")

@@ -120,6 +120,7 @@ pub(super) fn extent_leaves(c: &ComposedCurve, out: &mut Vec<bool>) {
             Component::Dimension(_) => out.push(false),
             Component::Extent(e) => out.extend(e.dimensions().iter().map(|_| true)),
             Component::Curve(child) => extent_leaves(child, out),
+            Component::Tiling(t) => out.extend(t.dimensions().iter().map(|_| false)),
         }
     }
 }

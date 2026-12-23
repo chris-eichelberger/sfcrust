@@ -255,6 +255,23 @@ pub unsafe extern "C" fn sfc_curve_describe(c: *const Curve) -> *mut c_char {
     string((*c).describe())
 }
 
+/// The corners of the tiles that `index` falls in, one line per tiling in the
+/// composition: `x y` pairs separated by tabs. Null on error. Free with
+/// [`sfc_string_free`].
+///
+/// # Safety
+/// `c` live.
+#[no_mangle]
+pub unsafe extern "C" fn sfc_curve_outlines(c: *const Curve, index: u64) -> *mut c_char {
+    match (*c).outlines(index) {
+        Ok(s) => string(s),
+        Err(e) => {
+            fail(e);
+            ptr::null_mut()
+        }
+    }
+}
+
 /// Frees a string from this library.
 ///
 /// # Safety
