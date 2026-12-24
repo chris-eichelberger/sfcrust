@@ -198,10 +198,15 @@ impl Dimension {
         (self.first_value(o), hi)
     }
 
-    /// The smallest value in bounds that maps to cell `o` or later, found by
-    /// binary search over the floats between the bounds, so it is exact for
-    /// [`ordinal`](Self::ordinal) however far rounding moved the arithmetic
+    /// The smallest value in bounds that maps to cell `o` or later: exact for
+    /// [`ordinal`](Self::ordinal), however far rounding moved the arithmetic
     /// edge `min + o * width`.
+    ///
+    /// [`scale`](Self::scale) decides, not arithmetic. It never falls as
+    /// values rise, so the answer is the one float that it puts in cell `o` or
+    /// later while it puts the float just below in an earlier cell. Arithmetic
+    /// only says where to look first: a bad estimate costs time, and cannot
+    /// change the answer.
     fn first_value(&self, o: u64) -> f64 {
         if o == 0 {
             return self.min;
@@ -209,13 +214,51 @@ impl Dimension {
         if let Some(t) = &self.thresholds {
             return t[o as usize - 1];
         }
+        // `scale` rounds a position down, so it gives cell `o` or later exactly
+        // when the position is at least `o`.
+        let reaches = |k: u64| self.position(unkey(k)) >= o as f64;
+        // Invariant: scale(unkey(lo)) < o <= scale(unkey(hi)).
+        let (mut lo, mut hi) = (key(self.min), key(self.max));
+
+        // On paper the cell starts `offset` above `min`. `scale` rounds
+        // `value - min`, though, so values get there from half a rounding step
+        // lower. That is nearly always the answer, and two tests confirm it.
+        let offset = o as f64 * (self.max - self.min) / self.cells as f64;
+        let below = unkey(key(offset) - 1);
+        let estimate = (self.min + below) + (offset - below) / 2.0;
+
+        // Otherwise step away from it until the edge lies between `lo` and
+        // `hi`. Strides square, because floats near zero are so dense that a
+        // tiny distance can be 2^60 of them.
+        let mut k = key(estimate).clamp(lo + 1, hi);
+        let mut stride = 1u64;
+        let down = reaches(k);
+        loop {
+            if down {
+                hi = k;
+                k = k.saturating_sub(stride);
+            } else {
+                lo = k;
+                k = k.saturating_add(stride);
+            }
+            stride = stride.saturating_mul(stride).max(2);
+            if k <= lo || k >= hi {
+                break;
+            }
+            if reaches(k) != down {
+                if down {
+                    lo = k;
+                } else {
+                    hi = k;
+                }
+                break;
+            }
+        }
         // Binary search on ordered keys is binary search on values, at most
         // 64 steps.
-        let (mut lo, mut hi) = (key(self.min), key(self.max));
-        // Invariant: scale(unkey(lo)) < o <= scale(unkey(hi)).
         while hi - lo > 1 {
             let mid = lo + (hi - lo) / 2;
-            if self.scale(unkey(mid)) >= o {
+            if reaches(mid) {
                 hi = mid;
             } else {
                 lo = mid;
@@ -292,17 +335,22 @@ impl Dimension {
         if let Some(t) = &self.thresholds {
             return t.partition_point(|&t| t <= value) as u64;
         }
-        let cells = self.cells() as f64;
-        // Multiplying before dividing keeps edges that are exact in decimal,
-        // such as 3.0 on [0, 7] with 7 cells, exact here too.
-        let x = ((value - self.min) * cells / (self.max - self.min)).floor();
+        let x = self.position(value);
         if x <= 0.0 {
             0
-        } else if x >= cells {
+        } else if x >= self.cells() as f64 {
             self.cells() - 1
         } else {
+            // The cast rounds down: it drops the fraction.
             x as u64
         }
+    }
+
+    /// Distance of `value` from `min` in cells, for equal ones.
+    fn position(&self, value: f64) -> f64 {
+        // Multiplying before dividing keeps edges that are exact in decimal,
+        // such as 3.0 on [0, 7] with 7 cells, exact here too.
+        (value - self.min) * self.cells() as f64 / (self.max - self.min)
     }
 }
 
@@ -486,6 +534,117 @@ mod tests {
                 if o < cells - 1 {
                     assert_eq!(d.scale(hi), o + 1);
                     assert_eq!(d.scale(hi.next_down()), o);
+                }
+            }
+        }
+    }
+
+    /// The slow way to a cell's first value: a binary search of every float in
+    /// bounds, which starts from no estimate.
+    fn first_value_by_search(d: &Dimension, o: u64) -> f64 {
+        if o == 0 {
+            return d.min;
+        }
+        let (mut lo, mut hi) = (key(d.min), key(d.max));
+        while hi - lo > 1 {
+            let mid = lo + (hi - lo) / 2;
+            if d.scale(unkey(mid)) >= o {
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+        unkey(hi)
+    }
+
+    fn assert_edge_is_exact(d: &Dimension, o: u64) {
+        let (found, expected) = (d.first_value(o), first_value_by_search(d, o));
+        // Compare bits, because 0.0 == -0.0.
+        assert_eq!(found.to_bits(), expected.to_bits(), "{found:e} is not {expected:e} for cell {o} of {d:?}");
+    }
+
+    #[test]
+    fn longitude_and_latitude_cells_match_a_full_search() {
+        let assert_cell_is_exact = |d: &Dimension, o: u64| {
+            assert_edge_is_exact(d, o);
+            // The center is halfway between exact edges.
+            let lo = first_value_by_search(d, o);
+            let hi = if o == d.cells() - 1 { d.max } else { first_value_by_search(d, o + 1) };
+            assert_eq!(d.value(o).to_bits(), (lo + (hi - lo) / 2.0).to_bits(), "center of cell {o} of {d:?}");
+        };
+        let mut rng = SplitMix64::new(17);
+        for bits in 1..=Dimension::MAX_BITS {
+            for d in [Dimension::longitude(bits).unwrap(), Dimension::latitude(bits).unwrap()] {
+                let last = d.cells() - 1;
+                if bits <= 9 {
+                    (0..=last).for_each(|o| assert_cell_is_exact(&d, o));
+                    continue;
+                }
+                // Both ends, and the middle: floats are densest around zero.
+                for k in 0..20 {
+                    for o in [k, last - k, last / 2 + k, last / 2 - k, rng.below(last), rng.below(last)] {
+                        assert_cell_is_exact(&d, o);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn awkward_edges_match_a_full_search() {
+        let mut rng = SplitMix64::new(19);
+        for k in 0..20_000 {
+            // Any float at all, and spans of a few floats, across zero, below
+            // the normal range, from a signed zero, and too wide for an f64.
+            let any = |rng: &mut SplitMix64| f64::from_bits(rng.next_u64());
+            let (a, b) = match k % 6 {
+                0 => (any(&mut rng), any(&mut rng)),
+                1 => {
+                    let a = any(&mut rng);
+                    (a, unkey(key(a).saturating_add(1 + rng.below(1000))))
+                }
+                2 => (-rng.unit(), rng.unit()),
+                3 => (f64::from_bits(rng.next_u64() >> 12), f64::from_bits(rng.next_u64() >> 12)),
+                4 => (if rng.below(2) == 0 { 0.0 } else { -0.0 }, any(&mut rng).abs()),
+                _ => (f64::MIN * rng.unit(), f64::MAX * rng.unit()),
+            };
+            let cells = 2 + rng.next_u64() % (1 << (1 + rng.below(52)));
+            let Ok(d) = Dimension::with_cells("p", a.min(b), a.max(b), cells.min(Dimension::MAX_CELLS)) else {
+                continue; // Infinite, NaN or empty.
+            };
+            let zero = d.ordinal_lenient(0.0);
+            for o in [zero, zero + 1, 1, d.cells() - 1, rng.below(d.cells()), rng.below(d.cells())] {
+                assert_edge_is_exact(&d, o.min(d.cells() - 1));
+            }
+        }
+    }
+
+    #[test]
+    fn values_round_into_the_cell_east_of_greenwich() {
+        // `value + 180` rounds up to 180 from half a rounding step below it, so
+        // the cell starts just west of zero, and its edge has to say so.
+        let lon = Dimension::longitude(16).unwrap();
+        let (cell, start) = (1 << 15, -(2f64.powi(-46)));
+        assert_eq!(lon.cell(cell).0, start);
+        assert_eq!(lon.ordinal(start).unwrap(), cell);
+        assert_eq!(lon.ordinal(start.next_down()).unwrap(), cell - 1);
+    }
+
+    #[test]
+    fn ordinals_round_down() {
+        let by_floor = |d: &Dimension, value: f64| {
+            let x = ((value - d.min) * d.cells as f64 / (d.max - d.min)).floor();
+            (x.max(0.0) as u64).min(d.cells - 1)
+        };
+        let mut rng = SplitMix64::new(23);
+        for bits in [1, 8, 16, 31, 32, 52] {
+            let awkward = Dimension::with_cells("p", -0.1, 0.7, (1 << bits) - u64::from(bits > 1)).unwrap();
+            for d in [Dimension::longitude(bits).unwrap(), awkward] {
+                for _ in 0..500 {
+                    let edge = d.cell(rng.below(d.cells())).0;
+                    for v in [edge, edge.next_down(), edge.next_up(), d.min + rng.unit() * (d.max - d.min)] {
+                        assert_eq!(d.scale(v), by_floor(&d, v), "{v:e} in {d:?}");
+                    }
                 }
             }
         }

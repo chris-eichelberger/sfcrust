@@ -1,9 +1,11 @@
 //! The SFCurve-style 2-D longitude/latitude API.
 
 use crate::compose::ComposedCurve;
+use crate::curve::check_index;
 use crate::dimension::Dimension;
 use crate::error::Result;
 use crate::range::{IndexRange, RangeComputeHints};
+use crate::{CompactHilbertCurve, Z2};
 
 /// A curve over longitude (`x`, `[-180, 180]`) and latitude (`y`, `[-90, 90]`).
 pub trait SpaceFillingCurve2D {
@@ -25,23 +27,76 @@ pub trait SpaceFillingCurve2D {
     ) -> Result<Vec<IndexRange>>;
 }
 
+/// The order of the cells in a square grid.
+///
+/// Points go through this instead of the composed curve, which gives the same
+/// answers but builds lists of its parts for each one. Planning still uses the
+/// composed curve.
+trait Grid: Sized {
+    /// A grid of `2^bits` by `2^bits` cells.
+    fn with_bits(bits: u32) -> Result<Self>;
+
+    /// Index of a cell in the grid.
+    fn index_of(&self, cell: [u64; 2]) -> u64;
+
+    /// The cell at an index in range.
+    fn cell_at(&self, index: u64) -> [u64; 2];
+}
+
+/// Z-order is the same at every resolution.
+#[derive(Debug)]
+struct ZGrid;
+
+impl Grid for ZGrid {
+    fn with_bits(_: u32) -> Result<Self> {
+        Ok(Self)
+    }
+
+    fn index_of(&self, [x, y]: [u64; 2]) -> u64 {
+        // At most 32 bits each, the most that a resolution can be.
+        Z2::new(x as u32, y as u32).0
+    }
+
+    fn cell_at(&self, index: u64) -> [u64; 2] {
+        let (x, y) = Z2(index).decode();
+        [x.into(), y.into()]
+    }
+}
+
+impl Grid for CompactHilbertCurve {
+    fn with_bits(bits: u32) -> Result<Self> {
+        Self::new(&[bits, bits])
+    }
+
+    fn index_of(&self, cell: [u64; 2]) -> u64 {
+        self.encode(&cell)
+    }
+
+    fn cell_at(&self, index: u64) -> [u64; 2] {
+        let mut cell = [0; 2];
+        self.decode(index, &mut cell);
+        cell
+    }
+}
+
 macro_rules! lon_lat_curve {
-    ($(#[$doc:meta])* $name:ident, $compose:ident) => {
+    ($(#[$doc:meta])* $name:ident, $compose:ident, $grid:ty) => {
         $(#[$doc])*
         #[derive(Debug)]
         pub struct $name {
             resolution: u32,
+            lon: Dimension,
+            lat: Dimension,
+            grid: $grid,
             inner: ComposedCurve,
         }
 
         impl $name {
             /// Creates the curve with `resolution` bits per dimension, `1..=32`.
             pub fn new(resolution: u32) -> Result<Self> {
-                let inner = ComposedCurve::$compose(vec![
-                    Dimension::longitude(resolution)?.into(),
-                    Dimension::latitude(resolution)?.into(),
-                ])?;
-                Ok(Self { resolution, inner })
+                let (lon, lat) = (Dimension::longitude(resolution)?, Dimension::latitude(resolution)?);
+                let inner = ComposedCurve::$compose(vec![lon.clone().into(), lat.clone().into()])?;
+                Ok(Self { resolution, lon, lat, grid: <$grid>::with_bits(resolution)?, inner })
             }
 
             /// Bits per dimension.
@@ -57,12 +112,13 @@ macro_rules! lon_lat_curve {
 
         impl SpaceFillingCurve2D for $name {
             fn to_index(&self, x: f64, y: f64) -> u64 {
-                self.inner.index_lenient(&[x, y]).expect("lenient indexing of two leaves cannot fail")
+                self.grid.index_of([self.lon.ordinal_lenient(x), self.lat.ordinal_lenient(y)])
             }
 
             fn to_point(&self, index: u64) -> Result<(f64, f64)> {
-                let v = self.inner.invert(index)?;
-                Ok((v[0], v[1]))
+                check_index(2 * self.resolution, index)?;
+                let [x, y] = self.grid.cell_at(index);
+                Ok((self.lon.value(x), self.lat.value(y)))
             }
 
             fn to_ranges(
@@ -82,13 +138,15 @@ macro_rules! lon_lat_curve {
 lon_lat_curve!(
     /// Z-order over longitude and latitude, as SFCurve's `ZCurve2D`.
     ZCurve2D,
-    z_order
+    z_order,
+    ZGrid
 );
 
 lon_lat_curve!(
     /// Hilbert order over longitude and latitude, as SFCurve's `HilbertCurve2D`.
     HilbertCurve2D,
-    hilbert
+    hilbert,
+    CompactHilbertCurve
 );
 
 #[cfg(test)]
@@ -134,6 +192,62 @@ mod tests {
             }
         }
         assert!(ZCurve2D::new(4).unwrap().to_point(1 << 8).is_err());
+    }
+
+    #[test]
+    fn index_values_never_change() {
+        // Stores hold these. A curve may get faster, but not different.
+        for (bits, lon, lat, z, hilbert) in [
+            (16, -77.0365, 38.8977, 2590713629, 1976972475),
+            (16, 0.0, 51.4779, 3766618664, 2420180284),
+            (16, -78.4678, 0.0, 2420114693, 2059404549),
+            (16, 178.4419, -18.1416, 2105302552, 3284333366),
+            (16, 180.0, 90.0, 4294967295, 2863311530),
+            (32, -77.0365, 38.8977, 11127030311447461005, 8491032129303790177),
+            (32, 0.0, 51.4779, 16177503980539084936, 10394595171293113028),
+            (32, -78.4678, 0.0, 10394313459294868801, 8845075188195202369),
+            (32, 178.4419, -18.1416, 9042205612041384476, 14106104397342017976),
+            (32, 180.0, 90.0, 18446744073709551615, 12297829382473034410),
+        ] {
+            assert_eq!(ZCurve2D::new(bits).unwrap().to_index(lon, lat), z, "z({lon}, {lat}) at {bits} bits");
+            let h = HilbertCurve2D::new(bits).unwrap();
+            assert_eq!(h.to_index(lon, lat), hilbert, "h({lon}, {lat}) at {bits} bits");
+        }
+    }
+
+    #[test]
+    fn points_agree_with_the_composed_curve() {
+        let mut rng = SplitMix64::new(53);
+        for resolution in 1..=32 {
+            let (z, h) = (ZCurve2D::new(resolution).unwrap(), HilbertCurve2D::new(resolution).unwrap());
+            for (c, composed) in [(&z as &dyn SpaceFillingCurve2D, z.composed()), (&h, h.composed())] {
+                // Inside, outside, and on either side of a cell's edge.
+                let mut values = |d: &Dimension| -> Vec<f64> {
+                    let edge = d.cell(rng.below(d.cells())).0;
+                    let inside = d.min() + rng.unit() * (d.max() - d.min());
+                    let outside = [2.0 * inside, f64::NAN, f64::INFINITY, f64::NEG_INFINITY];
+                    [&[edge, edge.next_down(), inside, -0.0, d.max()][..], &outside].concat()
+                };
+                for _ in 0..8 {
+                    let ys = values(&h.lat);
+                    for x in values(&h.lon) {
+                        for &y in &ys {
+                            let expected = composed.index_lenient(&[x, y]).unwrap();
+                            assert_eq!(c.to_index(x, y), expected, "({x:e}, {y:e})");
+                        }
+                    }
+                }
+                for _ in 0..200 {
+                    let index = rng.next_u64() >> (64 - 2 * resolution);
+                    let ((x, y), v) = (c.to_point(index).unwrap(), composed.invert(index).unwrap());
+                    assert_eq!([x, y].map(f64::to_bits)[..], v.iter().map(|v| v.to_bits()).collect::<Vec<_>>());
+                }
+                if resolution < 32 {
+                    let past = 1 << (2 * resolution);
+                    assert_eq!(c.to_point(past).unwrap_err(), composed.invert(past).unwrap_err());
+                }
+            }
+        }
     }
 
     #[test]

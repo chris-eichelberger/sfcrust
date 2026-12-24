@@ -41,16 +41,19 @@ impl Frame {
     const ORIGIN: Self = Self { entry: 0, direction: 0 };
 
     /// Global level bits to the standard orientation.
+    #[inline]
     fn to_local(self, bits: u64, n: u32) -> u64 {
         rotr(bits ^ self.entry, self.direction + 1, n)
     }
 
     /// Standard orientation back to global level bits.
+    #[inline]
     fn to_global(self, bits: u64, n: u32) -> u64 {
         rotl(bits, self.direction + 1, n) ^ self.entry
     }
 
     /// Frame of the child sub-hypercube at Gray-code position `w`.
+    #[inline]
     fn descend(self, w: u64, n: u32) -> Self {
         Self {
             entry: self.entry ^ rotl(entry_point(w), self.direction + 1, n),
@@ -60,6 +63,7 @@ impl Frame {
 }
 
 /// Entry corner of the `w`-th sub-hypercube.
+#[inline]
 fn entry_point(w: u64) -> u64 {
     if w == 0 {
         0
@@ -69,6 +73,7 @@ fn entry_point(w: u64) -> u64 {
 }
 
 /// Axis along which the `w`-th sub-hypercube is traversed.
+#[inline]
 fn intra_direction(w: u64, n: u32) -> u32 {
     if w == 0 {
         0
@@ -80,6 +85,7 @@ fn intra_direction(w: u64, n: u32) -> u32 {
 }
 
 /// Packs the bits of `w` under `mask`, most significant first.
+#[inline]
 fn rank(mask: u64, w: u64, n: u32) -> u64 {
     (0..n).rev().filter(|k| (mask >> k) & 1 == 1).fold(0, |r, k| (r << 1) | ((w >> k) & 1))
 }
@@ -87,6 +93,7 @@ fn rank(mask: u64, w: u64, n: u32) -> u64 {
 /// Rebuilds the Gray-code position `w` and its code `gray(w)` from a compact
 /// rank. Bits outside `mask` come from `fixed`, the code bits of inactive
 /// dimensions.
+#[inline]
 fn unrank(mask: u64, fixed: u64, r: u64, n: u32) -> (u64, u64) {
     let (mut w, mut g, mut prev) = (0u64, 0u64, 0u64);
     let mut j = mask.count_ones();
@@ -127,11 +134,66 @@ impl CompactHilbertCurve {
 
     /// Active mask in local orientation, and the local code bits that inactive
     /// dimensions are pinned to.
-    fn local_masks(&self, level: u32, frame: Frame) -> (u64, u64) {
-        let n = self.n();
+    #[inline]
+    fn local_masks(&self, n: u32, level: u32, frame: Frame) -> (u64, u64) {
         let mask = rotr(self.active[level as usize], frame.direction + 1, n);
         let fixed = rotr(frame.entry, frame.direction + 1, n) & !mask & low_mask(n);
         (mask, fixed)
+    }
+
+    /// Index of a point whose ordinals are in range.
+    ///
+    /// Frames turn modulo the number of dimensions. The walk is the same for
+    /// any number, but compiled for a known one it needs no divisions, and
+    /// takes about half the time.
+    pub(crate) fn encode(&self, point: &[u64]) -> u64 {
+        match self.n() {
+            2 => self.encode_in(2, point),
+            3 => self.encode_in(3, point),
+            n => self.encode_in(n, point),
+        }
+    }
+
+    /// The point at an index in range, into `point`, which holds zeros. See
+    /// [`encode`](Self::encode).
+    pub(crate) fn decode(&self, index: u64, point: &mut [u64]) {
+        match self.n() {
+            2 => self.decode_in(2, index, point),
+            3 => self.decode_in(3, index, point),
+            n => self.decode_in(n, index, point),
+        }
+    }
+
+    #[inline(always)]
+    fn encode_in(&self, n: u32, point: &[u64]) -> u64 {
+        let mut frame = Frame::ORIGIN;
+        let mut h = 0u64;
+        for level in (0..self.levels()).rev() {
+            let (mask, _) = self.local_masks(n, level, frame);
+            let bits = point.iter().enumerate().fold(0u64, |acc, (j, &v)| acc | (((v >> level) & 1) << j));
+            let w = gray_inverse(frame.to_local(bits, n));
+            h = shl(h, mask.count_ones()) | rank(mask, w, n);
+            frame = frame.descend(w, n);
+        }
+        h
+    }
+
+    #[inline(always)]
+    fn decode_in(&self, n: u32, index: u64, point: &mut [u64]) {
+        let mut frame = Frame::ORIGIN;
+        let mut remaining = self.total;
+        for level in (0..self.levels()).rev() {
+            let (mask, fixed) = self.local_masks(n, level, frame);
+            let k = mask.count_ones();
+            remaining -= k;
+            let r = shr(index, remaining) & low_mask(k);
+            let (w, g) = unrank(mask, fixed, r, n);
+            let bits = frame.to_global(g, n);
+            for (j, p) in point.iter_mut().enumerate() {
+                *p |= ((bits >> j) & 1) << level;
+            }
+            frame = frame.descend(w, n);
+        }
     }
 }
 
@@ -150,37 +212,13 @@ impl Curve for CompactHilbertCurve {
 
     fn index(&self, point: &[u64]) -> Result<u64> {
         check_point(&self.precisions, point)?;
-        let n = self.n();
-        let mut frame = Frame::ORIGIN;
-        let mut h = 0u64;
-        for level in (0..self.levels()).rev() {
-            let (mask, _) = self.local_masks(level, frame);
-            let bits = point.iter().enumerate().fold(0u64, |acc, (j, &v)| acc | (((v >> level) & 1) << j));
-            let w = gray_inverse(frame.to_local(bits, n));
-            h = shl(h, mask.count_ones()) | rank(mask, w, n);
-            frame = frame.descend(w, n);
-        }
-        Ok(h)
+        Ok(self.encode(point))
     }
 
     fn invert(&self, index: u64) -> Result<Vec<u64>> {
         check_index(self.total, index)?;
-        let n = self.n();
-        let mut frame = Frame::ORIGIN;
         let mut point = vec![0u64; self.precisions.len()];
-        let mut remaining = self.total;
-        for level in (0..self.levels()).rev() {
-            let (mask, fixed) = self.local_masks(level, frame);
-            let k = mask.count_ones();
-            remaining -= k;
-            let r = shr(index, remaining) & low_mask(k);
-            let (w, g) = unrank(mask, fixed, r, n);
-            let bits = frame.to_global(g, n);
-            for (j, p) in point.iter_mut().enumerate() {
-                *p |= ((bits >> j) & 1) << level;
-            }
-            frame = frame.descend(w, n);
-        }
+        self.decode(index, &mut point);
         Ok(point)
     }
 
@@ -248,7 +286,7 @@ impl CompactHilbertCurve {
     /// `w` above the level's highest active position: the parity of the
     /// pinned code bits above it.
     fn above_for_level(&self, level: u32, frame: Frame) -> u64 {
-        let (mask, fixed) = self.local_masks(level, frame);
+        let (mask, fixed) = self.local_masks(self.n(), level, frame);
         let top = 63 - mask.leading_zeros();
         u64::from(shr(fixed, top + 1).count_ones() & 1)
     }
@@ -260,7 +298,7 @@ impl CompactHilbertCurve {
 
     fn cursor_section(&self, c: &Cursor) -> Section {
         let n = self.n();
-        let (mask, _) = self.local_masks(c.level, c.frame);
+        let (mask, _) = self.local_masks(n, c.level, c.frame);
         let q = nth_highest_bit(mask, c.consumed);
         let axis = (q + c.frame.direction + 1) % n;
         Section { dim: axis as usize, radix: 2, reversed: (c.above ^ (c.frame.entry >> axis)) & 1 == 1 }
@@ -268,7 +306,7 @@ impl CompactHilbertCurve {
 
     fn cursor_advance(&self, c: &Cursor, bit: u64) -> Cursor {
         let n = self.n();
-        let (mask, fixed) = self.local_masks(c.level, c.frame);
+        let (mask, fixed) = self.local_masks(n, c.level, c.frame);
         let rank = (c.rank << 1) | bit;
         let consumed = c.consumed + 1;
         if consumed < mask.count_ones() {
@@ -339,7 +377,7 @@ impl Decompose for CompactHilbertCurve {
         let (frame, unresolved) = node.state;
         let level = unresolved - 1;
         let active = self.active[level as usize];
-        let (mask, fixed) = self.local_masks(level, frame);
+        let (mask, fixed) = self.local_masks(n, level, frame);
         let free_bits = node.free_bits - mask.count_ones();
         for r in 0..=low_mask(mask.count_ones()) {
             let (w, g) = unrank(mask, fixed, r, n);
@@ -451,6 +489,24 @@ mod tests {
                 assert_eq!(c.invert(h).unwrap(), p);
             }
             assert!(c.invert(low_mask(c.total_bits())).is_ok());
+        }
+    }
+
+    #[test]
+    fn known_sizes_give_the_general_answer() {
+        let mut rng = SplitMix64::new(43);
+        for shape in [&[1u32, 1][..], &[7, 3], &[16, 16], &[32, 32], &[4, 9, 2], &[21, 21, 21]] {
+            let c = CompactHilbertCurve::new(shape).unwrap();
+            let n = std::hint::black_box(c.n());
+            for _ in 0..300 {
+                let p: Vec<u64> = shape.iter().map(|&m| rng.next_u64() & low_mask(m)).collect();
+                let h = c.encode_in(n, &p);
+                assert_eq!(c.encode(&p), h);
+                let (mut known, mut general) = (vec![0; shape.len()], vec![0; shape.len()]);
+                c.decode(h, &mut known);
+                c.decode_in(n, h, &mut general);
+                assert_eq!((&known, &general), (&p, &p));
+            }
         }
     }
 
