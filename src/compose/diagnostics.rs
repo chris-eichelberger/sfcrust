@@ -129,7 +129,7 @@ fn visit(node: &ComposedCurve, path: &str, is_root: bool, names: &mut HashSet<St
                     Component::Curve(child) => !aligned[j] && !matches!(child.kind(), Kind::Opaque { .. }),
                     Component::Extent(_) => true,
                     Component::Tiling(_) => !aligned[j],
-                    Component::Dimension(_) => false,
+                    Component::Dimension(_) | Component::Extremes(_) => false,
                 };
                 if oracle {
                     warn(
@@ -145,8 +145,9 @@ fn visit(node: &ComposedCurve, path: &str, is_root: bool, names: &mut HashSet<St
         Kind::Combinator { .. } => {}
     }
 
-    // A curve over one tiling is how a tiling is used on its own.
-    if components.len() == 1 && !(is_root && matches!(components[0], Component::Tiling(_))) {
+    // A curve over one tiling or extremes component is how one is used on its own.
+    let alone = is_root && matches!(components[0], Component::Tiling(_) | Component::Extremes(_));
+    if components.len() == 1 && !alone {
         warn(
             DiagnosticKind::RedundantNesting,
             format!("{} curve has a single component and reorders nothing", family.name()),
@@ -175,29 +176,19 @@ fn visit(node: &ComposedCurve, path: &str, is_root: bool, names: &mut HashSet<St
 
     for (j, component) in components.iter().enumerate() {
         let child_path = format!("{path}.{j}");
-        match component {
-            Component::Dimension(d) => {
-                if !names.insert(d.name().to_string()) {
-                    out.push(Diagnostic {
-                        severity: Severity::Warning,
-                        kind: DiagnosticKind::DuplicateDimension(d.name().to_string()),
-                        path: child_path,
-                        message: format!("dimension '{}' appears more than once", d.name()),
-                    });
-                }
+        for d in component.own_dimensions() {
+            if !names.insert(d.name().to_string()) {
+                out.push(Diagnostic {
+                    severity: Severity::Warning,
+                    kind: DiagnosticKind::DuplicateDimension(d.name().to_string()),
+                    path: child_path.clone(),
+                    message: format!("dimension '{}' appears more than once", d.name()),
+                });
             }
+        }
+        match component {
             Component::Curve(child) => visit(child, &child_path, false, names, out),
             Component::Tiling(t) => {
-                for d in t.dimensions() {
-                    if !names.insert(d.name().to_string()) {
-                        out.push(Diagnostic {
-                            severity: Severity::Warning,
-                            kind: DiagnosticKind::DuplicateDimension(d.name().to_string()),
-                            path: child_path.clone(),
-                            message: format!("dimension '{}' appears more than once", d.name()),
-                        });
-                    }
-                }
                 let share = 1.0 - t.curve().live_cells() / t.curve().size() as f64;
                 let per_mille = (share * 1000.0).round().max(0.0) as u32;
                 if per_mille > 0 {
@@ -212,27 +203,16 @@ fn visit(node: &ComposedCurve, path: &str, is_root: bool, names: &mut HashSet<St
                     });
                 }
             }
-            Component::Extent(e) => {
-                for d in e.dimensions() {
-                    if !names.insert(d.name().to_string()) {
-                        out.push(Diagnostic {
-                            severity: Severity::Warning,
-                            kind: DiagnosticKind::DuplicateDimension(d.name().to_string()),
-                            path: child_path.clone(),
-                            message: format!("dimension '{}' appears more than once", d.name()),
-                        });
-                    }
-                }
-                out.push(Diagnostic {
-                    severity: Severity::Info,
-                    kind: DiagnosticKind::BoundingRegions,
-                    path: child_path,
-                    message: format!(
-                        "extent over {} dimensions stores boxes in overlapping XZ elements; ranges not marked contained need a residual filter",
-                        e.dimensions().len()
-                    ),
-                });
-            }
+            Component::Extent(e) => out.push(Diagnostic {
+                severity: Severity::Info,
+                kind: DiagnosticKind::BoundingRegions,
+                path: child_path,
+                message: format!(
+                    "extent over {} dimensions stores boxes in overlapping XZ elements; ranges not marked contained need a residual filter",
+                    e.dimensions().len()
+                ),
+            }),
+            Component::Dimension(_) | Component::Extremes(_) => {}
         }
     }
 }

@@ -29,6 +29,10 @@
 //! they stand beside the raw curves: a [`TileCurve`] indexes points of a grid
 //! by tile, and a [`compose::Tiling`] makes one a component of a composition.
 //!
+//! [`RunnerUpCurve`] is for tables with many columns whose extreme values are
+//! asked for. It orders rows by their levels, not by cells of a box, and a
+//! [`compose::Extremes`] makes it a component.
+//!
 //! The crate has no dependencies and no `unsafe` code.
 
 #![forbid(unsafe_code)]
@@ -47,6 +51,7 @@ mod peano;
 mod planner;
 mod range;
 mod rowmajor;
+pub mod runnerup;
 mod scheduled;
 mod select;
 pub mod tile;
@@ -67,5 +72,6 @@ pub use xz::{Predicate, XzCurve, XZ2, XZ3};
 pub use density::{Density, Histogram, Uniform};
 pub use range::{Algorithm, Containment, CostModel, IndexRange, Priority, RangeComputeHints};
 pub use rowmajor::RowMajorCurve;
+pub use runnerup::RunnerUpCurve;
 pub use tile::{TileCurve, TileSystem};
 pub use zorder::{ZCurve, Z2, Z3};

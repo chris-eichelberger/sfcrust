@@ -53,8 +53,7 @@ impl QueryProfile {
             .iter()
             .zip(query)
             .map(|(d, &(lo, hi))| {
-                let (lo, hi) = (lo.max(d.min()), hi.min(d.max()));
-                let s = ((hi - lo) / (d.max() - d.min())).clamp(1e-12, 1.0);
+                let s = d.share(lo, hi).clamp(1e-12, 1.0);
                 (s < 1.0).then_some(s)
             })
             .collect();
@@ -104,7 +103,7 @@ impl Timeline {
         match (&c.kind, sections) {
             (Kind::Combinator { schedule, .. }, _) => Self::Combinator { schedule: *schedule, kids, resolved: 1 },
             (Kind::Transform { .. }, Some(sections)) => Self::Transform { sections, at: 0, kids, resolved: 1 },
-            // Opaque curves and trees without sections: modelled as Z-order.
+            // Opaque curves and trees without sections: modeled as Z-order.
             _ => Self::Combinator { schedule: Schedule::Interleave, kids, resolved: 1 },
         }
     }
@@ -121,12 +120,13 @@ impl Timeline {
             Component::Extent(e) => {
                 Self::Extent { leaves: (first..*leaf).collect(), levels: e.curve().resolution(), level: 0 }
             }
-            // Modelled as an interleaved grid of as many square cells.
+            // Modeled as an interleaved grid of as many square cells.
             Component::Tiling(t) => {
                 let side = tiles_per_side(t);
                 let kids = (first..*leaf).map(|leaf| Self::Leaf { leaf, cells: side, radix: 2, resolved: 1 }).collect();
                 Self::Combinator { schedule: Schedule::Interleave, kids, resolved: 1 }
             }
+            Component::Extremes(_) => unreachable!("leaf_info rejects extremes"),
             Component::Curve(child) => {
                 let mut l = first;
                 Self::of_curve(child, &mut l)
@@ -250,7 +250,9 @@ struct LeafInfo {
     extent: bool,
 }
 
-fn leaf_info(c: &ComposedCurve, out: &mut Vec<LeafInfo>) {
+/// Facts for every leaf, depth-first. Fails on extremes: their index does not
+/// divide its leaves step by step, so no digit order describes it.
+fn leaf_info(c: &ComposedCurve, out: &mut Vec<LeafInfo>) -> Result<()> {
     for k in &c.components {
         match k {
             Component::Dimension(d) => out.push(LeafInfo { cells: d.cells() as f64, extent: false }),
@@ -261,9 +263,15 @@ fn leaf_info(c: &ComposedCurve, out: &mut Vec<LeafInfo>) {
                 let cells = tiles_per_side(t) as f64;
                 out.extend(t.dimensions().iter().map(|_| LeafInfo { cells, extent: false }))
             }
-            Component::Curve(child) => leaf_info(child, out),
+            Component::Extremes(_) => {
+                return Err(SfcError::Unsupported(
+                    "estimates do not cover extremes components; the statistics of a sample plan give the cost".into(),
+                ))
+            }
+            Component::Curve(child) => leaf_info(child, out)?,
         }
     }
+    Ok(())
 }
 
 /// Integers in `[lo, hi]`.
@@ -331,7 +339,7 @@ fn cells_kept(info: &LeafInfo, r: u128, window: Option<(f64, f64)>) -> ((i128, i
 #[cfg(test)]
 pub(crate) fn runs_at(c: &ComposedCurve, depth: u32, window: &[Option<(f64, f64)>]) -> f64 {
     let mut leaves = Vec::new();
-    leaf_info(c, &mut leaves);
+    leaf_info(c, &mut leaves).expect("no extremes");
     let mut t = Timeline::of_curve(c, &mut 0);
     let mut digits = Vec::new();
     for _ in 0..depth {
@@ -395,22 +403,17 @@ impl ComposedCurve {
             return Err(SfcError::DimensionMismatch { expected: self.leaf_count(), actual: profile.spans().len() });
         }
         let mut leaves = Vec::new();
-        leaf_info(self, &mut leaves);
+        leaf_info(self, &mut leaves)?;
         Ok(leaves)
     }
 
     /// The predicted ranges and waste of stopping refinement at each depth,
     /// from the root to full resolution, for queries shaped like `profile`.
+    /// Fails for a composition with [`Extremes`](super::Extremes), like every
+    /// method here that takes a profile.
     pub fn estimate(&self, profile: &QueryProfile) -> Result<Vec<Estimate>> {
         let leaves = self.check_profile(profile)?;
         Ok(estimates(Timeline::of_curve(self, &mut 0), &leaves, profile))
-    }
-
-    /// Values a query shaped like `profile` matches, in leaf cells.
-    fn expected_matches(&self, profile: &QueryProfile) -> f64 {
-        let mut leaves = Vec::new();
-        leaf_info(self, &mut leaves);
-        leaves.iter().zip(profile.spans()).map(|(l, s)| (l.cells * s.unwrap_or(1.0)).max(1.0)).product()
     }
 
     /// Predicted ranges for this layout over those of a flat Z-order
@@ -418,7 +421,8 @@ impl ComposedCurve {
     /// predicted waste falls to the matched volume.
     pub fn range_amplification(&self, profile: &QueryProfile) -> Result<f64> {
         let leaves = self.check_profile(profile)?;
-        let matched = self.expected_matches(profile);
+        // Values such a query matches, in leaf cells.
+        let matched: f64 = leaves.iter().zip(profile.spans()).map(|(l, s)| (l.cells * s.unwrap_or(1.0)).max(1.0)).product();
         let needed = |e: Vec<Estimate>| {
             e.iter().find(|x| x.waste <= matched).or(e.last()).map_or(1.0, |x| x.ranges.max(1.0))
         };

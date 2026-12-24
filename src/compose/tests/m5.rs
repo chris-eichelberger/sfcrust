@@ -140,11 +140,11 @@ fn clustered(c: &ComposedCurve, rng: &mut SplitMix64, buckets: usize) -> (Vec<u6
     let mut counts = vec![0.0; buckets];
     let mut codes = Vec::new();
     for k in 0..20_000 {
-        let centre = &hot[k % hot.len()];
+        let center = &hot[k % hot.len()];
         let p: Vec<f64> = c
             .leaves()
             .iter()
-            .zip(centre)
+            .zip(center)
             .map(|(d, &v)| (v + (rng.unit() - 0.5) * 0.08 * (d.max() - d.min())).clamp(d.min(), d.max()))
             .collect();
         let h = c.index(&p).unwrap();
@@ -193,7 +193,7 @@ fn density_hint_lowers_scanned_records_at_the_same_budget() {
 }
 
 #[test]
-fn filter_price_never_raises_the_modelled_cost() {
+fn filter_price_never_raises_the_modeled_cost() {
     let mut rng = SplitMix64::new(609);
     let c = ComposedCurve::z_order(vec![
         Dimension::with_cells("t", 0.0, 168.0, 168).unwrap().into(),

@@ -361,12 +361,12 @@ mod tests {
 
     /// A Z curve whose tree reports regions from a different curve.
     #[derive(Debug)]
-    struct Mislabelled {
+    struct Mislabeled {
         inner: crate::ZCurve,
         regions: crate::CompactHilbertCurve,
     }
 
-    impl IndexTree for Mislabelled {
+    impl IndexTree for Mislabeled {
         fn size(&self) -> u128 {
             IndexTree::size(&self.inner)
         }
@@ -381,7 +381,7 @@ mod tests {
         }
     }
 
-    impl Curve for Mislabelled {
+    impl Curve for Mislabeled {
         fn family(&self) -> crate::CurveFamily {
             crate::CurveFamily::Custom
         }
@@ -412,7 +412,7 @@ mod tests {
         verify(&crate::PeanoCurve::new(2, 6).unwrap(), 50, 2).unwrap();
         verify(&crate::PeanoCurve::new(3, 4).unwrap(), 50, 3).unwrap();
 
-        let bad = Mislabelled {
+        let bad = Mislabeled {
             inner: crate::ZCurve::new(&[4, 4]).unwrap(),
             regions: crate::CompactHilbertCurve::new(&[4, 4]).unwrap(),
         };

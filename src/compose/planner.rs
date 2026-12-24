@@ -4,6 +4,7 @@ use std::fmt;
 
 use super::{Component, ComposedCurve};
 use crate::curve::OrdinalBox;
+use crate::dimension::Dimension;
 use crate::error::{Result, SfcError};
 use crate::{Containment, Predicate};
 use crate::range::{normalize, IndexRange, RangeComputeHints};
@@ -50,59 +51,30 @@ impl ComposedPlanner for HullPlanner {
         let mut hi = Vec::with_capacity(curve.components().len());
         let mut exact = true;
         let mut cursor = 0;
+        let own = hints.without_density();
+        let partly = |d: &Dimension, (lo, hi): (f64, f64)| -> Result<bool> {
+            Ok(hints.containment == Containment::UserSpace && d.certain_interval(lo, hi)? != d.ordinal_interval(lo, hi)?)
+        };
         for component in curve.components() {
-            let n = component.leaf_count();
-            let sub = &query[cursor..cursor + n];
-            cursor += n;
-            let partly = |d: &crate::Dimension, (lo, hi): (f64, f64)| -> Result<bool> {
-                Ok(hints.containment == Containment::UserSpace && d.certain_interval(lo, hi)? != d.ordinal_interval(lo, hi)?)
+            let sub = &query[cursor..cursor + component.leaf_count()];
+            cursor += sub.len();
+            let mut bounds = Vec::with_capacity(sub.len());
+            for (d, &q) in component.own_dimensions().iter().zip(sub) {
+                let Some(iv) = d.ordinal_interval(q.0, q.1)? else { return Ok(Vec::new()) };
+                bounds.push(iv);
+                exact &= !partly(d, q)?;
+            }
+            let ranges = match component {
+                Component::Dimension(_) => vec![IndexRange::covered(bounds[0].0, bounds[0].1)],
+                Component::Curve(child) => child.ranges(sub, Some(&own))?,
+                Component::Extent(e) => e.curve().ranges(&OrdinalBox::from_bounds(&bounds)?, Predicate::Intersects, &own)?,
+                Component::Tiling(t) => t.curve().ranges(&OrdinalBox::from_bounds(&bounds)?, &own)?,
+                Component::Extremes(e) => e.curve().ranges(&OrdinalBox::from_bounds(&bounds)?, &own)?,
             };
-            let interval = match component {
-                Component::Dimension(d) => {
-                    exact &= !partly(d, sub[0])?;
-                    d.ordinal_interval(sub[0].0, sub[0].1)?
-                }
-                Component::Curve(child) => {
-                    let ranges = child.ranges(sub, Some(&hints.without_density()))?;
-                    exact &= ranges.len() == 1 && ranges[0].contained;
-                    ranges.first().zip(ranges.last()).map(|(first, last)| (first.lower, last.upper))
-                }
-                Component::Extent(e) => {
-                    let bounds = e
-                        .dimensions()
-                        .iter()
-                        .zip(sub)
-                        .map(|(d, &(lo, hi))| d.ordinal_interval(lo, hi))
-                        .collect::<Result<Option<Vec<_>>>>()?;
-                    let Some(bounds) = bounds else { return Ok(Vec::new()) };
-                    for (d, &q) in e.dimensions().iter().zip(sub) {
-                        exact &= !partly(d, q)?;
-                    }
-                    let ranges = e.curve().ranges(&OrdinalBox::from_bounds(&bounds)?, Predicate::Intersects, &hints.without_density())?;
-                    exact &= ranges.len() == 1 && ranges[0].contained;
-                    ranges.first().zip(ranges.last()).map(|(first, last)| (first.lower, last.upper))
-                }
-                Component::Tiling(t) => {
-                    let bounds = t
-                        .dimensions()
-                        .iter()
-                        .zip(sub)
-                        .map(|(d, &(lo, hi))| d.ordinal_interval(lo, hi))
-                        .collect::<Result<Option<Vec<_>>>>()?;
-                    let Some(bounds) = bounds else { return Ok(Vec::new()) };
-                    for (d, &q) in t.dimensions().iter().zip(sub) {
-                        exact &= !partly(d, q)?;
-                    }
-                    let ranges = t.curve().ranges(&OrdinalBox::from_bounds(&bounds)?, &hints.without_density())?;
-                    exact &= ranges.len() == 1 && ranges[0].contained;
-                    ranges.first().zip(ranges.last()).map(|(first, last)| (first.lower, last.upper))
-                }
-            };
-            let Some((a, b)) = interval else {
-                return Ok(Vec::new());
-            };
-            lo.push(a);
-            hi.push(b);
+            let (Some(first), Some(last)) = (ranges.first(), ranges.last()) else { return Ok(Vec::new()) };
+            exact &= ranges.len() == 1 && first.contained;
+            lo.push(first.lower);
+            hi.push(last.upper);
         }
 
         let raw = curve.curve().ok_or_else(|| {

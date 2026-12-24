@@ -10,8 +10,8 @@ import java.util.List;
  * for example {@code r(t:0:168:168, h(lon:-180:180:2^16, lat:-90:90:2^16))}.
  *
  * <p>Index values are unsigned 64-bit numbers held in {@code long}s. A query
- * box is a {@code double[leaves][2]} of {@code {lo, hi}} pairs. Close the
- * curve when done; matchers made from it stay valid.
+ * box is a {@code double[leaves][2]} of {@code {lo, hi}} pairs, which may be
+ * infinite. Close the curve when done; matchers made from it stay valid.
  */
 public final class Curve implements AutoCloseable {
     private long handle;
@@ -55,7 +55,7 @@ public final class Curve implements AutoCloseable {
         return Native.indexExtent(live(), lo, hi);
     }
 
-    /** Centre of the cell at {@code index}, one value per leaf. */
+    /** Center of the cell at {@code index}, one value per leaf. */
     public double[] invert(long index) {
         return Native.invert(live(), index);
     }

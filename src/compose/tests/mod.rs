@@ -2,6 +2,7 @@ use super::*;
 use crate::testkit::SplitMix64;
 use crate::{IndexRange, ZCurve};
 
+mod extremes;
 mod m3;
 mod m4;
 mod m5;
@@ -97,13 +98,13 @@ fn non_power_of_two_components() {
 fn index_and_invert_round_trip() {
     let c = nested();
     for h in 0..128 {
-        let centre = c.invert(h).unwrap();
-        assert_eq!(c.index(&centre).unwrap(), h);
+        let center = c.invert(h).unwrap();
+        assert_eq!(c.index(&center).unwrap(), h);
         let cells = c.invert_cells(h).unwrap();
-        for (v, (lo, hi)) in centre.iter().zip(&cells) {
+        for (v, (lo, hi)) in center.iter().zip(&cells) {
             assert!(lo <= v && v <= hi);
         }
-        assert_eq!(c.ordinals(&centre).unwrap(), c.invert_ordinals(h).unwrap());
+        assert_eq!(c.ordinals(&center).unwrap(), c.invert_ordinals(h).unwrap());
     }
 }
 

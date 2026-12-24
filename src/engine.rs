@@ -23,6 +23,7 @@ use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
 use crate::curve::{Curve, OrdinalBox};
+use crate::density::Density;
 use crate::error::{Result, SfcError};
 use crate::range::{IndexRange, Priority, RangeComputeHints};
 use crate::select::select;
@@ -81,14 +82,14 @@ pub fn plan(curve: &dyn Curve, query: &OrdinalBox, hints: &RangeComputeHints) ->
 /// counterpart of SFCurve's `ZN.zranges` over several `ZRange`s.
 pub fn plan_many(curve: &dyn Curve, queries: &[OrdinalBox], hints: &RangeComputeHints) -> Result<Plan> {
     let plans = queries.iter().map(|q| plan(curve, q, hints)).collect::<Result<Vec<_>>>()?;
-    Ok(merge_plans(plans, hints))
+    Ok(merge_plans(plans, hints, None))
 }
 
 /// The union of several plans of one curve, under `hints`'s budget. Work
 /// statistics add up, `peak_heap` is the largest, and `matched` sums the
 /// boxes' matches, so values in overlapping boxes count once per box and
-/// `waste` is then a lower bound.
-pub(crate) fn merge_plans(plans: Vec<Plan>, hints: &RangeComputeHints) -> Plan {
+/// `waste` is then a lower bound. `density` weighs gaps if the hints do not.
+pub(crate) fn merge_plans(plans: Vec<Plan>, hints: &RangeComputeHints, density: Option<&dyn Density>) -> Plan {
     let mut stats = PlanStats::default();
     let mut all = Vec::new();
     for p in plans {
@@ -99,7 +100,7 @@ pub(crate) fn merge_plans(plans: Vec<Plan>, hints: &RangeComputeHints) -> Plan {
         stats.matched += p.stats.matched;
         all.extend(p.ranges);
     }
-    let ranges = select(crate::range::union(all), hints.max_ranges, hints.cost, hints.density.as_deref());
+    let ranges = select(crate::range::union(all), hints.max_ranges, hints.cost, hints.density.as_deref().or(density));
     stats.scanned = ranges.iter().map(IndexRange::cells).sum();
     stats.waste = stats.scanned.saturating_sub(stats.matched);
     stats.filtered = ranges.iter().filter(|r| !r.contained).map(IndexRange::cells).sum();
@@ -143,6 +144,17 @@ pub(crate) trait Refine {
     fn root(&self) -> Result<Cell<Self::State>>;
 
     fn split(&self, cell: &Cell<Self::State>, out: &mut Vec<Cell<Self::State>>) -> Result<()>;
+
+    /// What gaps between ranges weigh, for a refiner whose counts are not one
+    /// per index value. A density in the hints comes first.
+    fn density(&self) -> Option<&dyn Density> {
+        None
+    }
+
+    /// What one of those counts weighs.
+    fn unit(&self) -> f64 {
+        1.0
+    }
 
     /// A point to roll scratch storage back to; refiners whose states own
     /// their data need none.
@@ -243,6 +255,7 @@ fn distinct_ranges<'a, S: 'a>(out: &[IndexRange], held: &[IndexRange], open: imp
 pub(crate) fn refine_and_select<R: Refine>(r: &R, hints: &RangeComputeHints, matched: u128) -> Result<Plan> {
     let mut stats = PlanStats { matched, ..PlanStats::default() };
     let budget = hints.max_ranges.map(|m| m.max(1));
+    let unit = if hints.density.is_some() { 1.0 } else { r.unit() };
     let rho = u128::from(hints.refine_factor.max(1));
     let mut target = budget.map(|m| m as u128 * rho);
     // Extensions at most double the refinement.
@@ -280,7 +293,7 @@ pub(crate) fn refine_and_select<R: Refine>(r: &R, hints: &RangeComputeHints, mat
     while let Some(&(_, index)) = heap.peek() {
         if let Some(t) = target {
             if (out.len() + heap.len() + held.len()) as u128 >= t {
-                // Neighbouring cells merge, so the kept cells may make far
+                // Neighboring cells merge, so the kept cells may make far
                 // fewer ranges than the target: on Hilbert and Peano curves
                 // many do. Refine on until they make `refine_factor * M`
                 // distinct ranges, a few times at most.
@@ -321,7 +334,7 @@ pub(crate) fn refine_and_select<R: Refine>(r: &R, hints: &RangeComputeHints, mat
         // Refining pays when the records it can drop from the scan, plus those
         // it can certify past the filter, are worth more than one more range.
         let unprofitable = hints.cost.is_some_and(|c| {
-            c.per_value * wasted(&cell, hints) + c.per_filtered * certified(&cell, hints) < c.per_range
+            unit * (c.per_value * wasted(&cell, hints) + c.per_filtered * certified(&cell, hints)) < c.per_range
         });
         // A cell with no waste is not refined: splitting it scans nothing
         // less. With a filter price it is, while splitting can still certify
@@ -351,7 +364,7 @@ pub(crate) fn refine_and_select<R: Refine>(r: &R, hints: &RangeComputeHints, mat
     out.extend(held);
     out.extend(heap.into_iter().filter_map(|(_, i)| cells[i].as_ref().map(|c| c.range(false))));
     stats.refined_ranges = out.len();
-    let ranges = select(out, budget, hints.cost, hints.density.as_deref());
+    let ranges = select(out, budget, hints.cost, hints.density.as_deref().or(r.density()));
     stats.scanned = ranges.iter().map(IndexRange::cells).sum();
     stats.waste = stats.scanned.saturating_sub(stats.matched);
     stats.filtered = ranges.iter().filter(|r| !r.contained).map(IndexRange::cells).sum();
@@ -607,7 +620,7 @@ impl<R: Refine> Seek for Seeker<R> {
             }
             self.pop(&mut path);
         }
-        // Descend towards `from`.
+        // Descend toward `from`.
         loop {
             let top = path.last().expect("the path holds the root");
             let current = &top.cells[top.k];

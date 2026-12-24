@@ -6,15 +6,20 @@ Usage:
 Build the native library first (cargo build --release -p sfcurve-ffi), or point
 SFCURVE_LIB at it. Requires matplotlib.
 
-Each image draws the curve's path through its cells in index order. Colour runs
+Each image draws the curve's path through its cells in index order. Color runs
 from light to dark blue along the path, so it also shows where the order goes.
 Curves with three leaves are drawn as one panel per value of the first leaf:
-each panel connects that slice's cells in index order, and the colour is the
+each panel connects that slice's cells in index order, and the color is the
 position in the whole curve, so the panels show how the slices interleave.
+
+The last image, extremes.png, shows where the extreme values of 16 columns end
+up in a table sorted along a Hilbert curve and along the runner-up curve.
 """
 
 import itertools
+import math
 import os
+import random
 import sys
 import textwrap
 
@@ -24,6 +29,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.collections import LineCollection
 from matplotlib.colors import LinearSegmentedColormap, Normalize
+from matplotlib.patches import Patch
 
 try:
     import sfcurve
@@ -39,6 +45,7 @@ RAMP = LinearSegmentedColormap.from_list(
 TEXT = "#191919"
 MUTED = "#666666"
 GRID = "#e6e6e6"
+ALONE, SHARED = "#257de0", "#f47230"
 
 PURE = [
     ("z_order", "z(x:0:1:2^4, y:0:1:2^4)", "Z-order (Morton), 16 x 16"),
@@ -48,6 +55,7 @@ PURE = [
     ("z_order_unequal", "z(x:0:1:2^3, y:0:1:2^5)", "Z-order, 8 x 32 (unequal precision)"),
     ("hilbert_unequal", "h(x:0:1:2^3, y:0:1:2^5)", "Compact Hilbert, 8 x 32 (unequal precision)"),
     ("hilbert_padded", "h(x:0:1:12, y:0:1:10)", "Hilbert over 12 x 10 cells (padded to 16 x 16)"),
+    ("runnerup", "runnerup(x:[1,2,3,4,5,6,7], y:[1,2,3,4,5,6,7])", "Runner-up, 8 x 8 levels"),
 ]
 
 COMPOSED = [
@@ -58,27 +66,34 @@ COMPOSED = [
 ]
 
 
+def has_levels(leaf):
+    """Levels have no bounds, so their range overflows."""
+    return leaf.max - leaf.min == math.inf
+
+
 def cells(curve):
-    """Every cell as (index, ordinals), in index order."""
+    """Every cell as (index, ordinals), in index order. Levels must start at
+    1, 2, 3 and so on."""
     leaves = curve.leaves
-    centre = [
-        [leaf.min + (k + 0.5) * (leaf.max - leaf.min) / leaf.cells for k in range(leaf.cells)]
+    center = [
+        [k + 0.5 if has_levels(leaf) else leaf.min + (k + 0.5) * (leaf.max - leaf.min) / leaf.cells
+         for k in range(leaf.cells)]
         for leaf in leaves
     ]
     out = []
     for ordinals in itertools.product(*(range(leaf.cells) for leaf in leaves)):
-        out.append((curve.index([centre[j][o] for j, o in enumerate(ordinals)]), ordinals))
+        out.append((curve.index([center[j][o] for j, o in enumerate(ordinals)]), ordinals))
     out.sort()
     return out
 
 
 def draw_path(ax, points, ranks, norm, last):
-    """Draws consecutive points as segments coloured by rank, marking the
+    """Draws consecutive points as segments colored by rank, marking the
     curve's first and last cells if they are among the points."""
     segments = [[points[i], points[i + 1]] for i in range(len(points) - 1)]
-    colours = [(ranks[i] + ranks[i + 1]) / 2 for i in range(len(points) - 1)]
+    colors = [(ranks[i] + ranks[i + 1]) / 2 for i in range(len(points) - 1)]
     lines = LineCollection(segments, cmap=RAMP, norm=norm, linewidths=2, capstyle="round")
-    lines.set_array(colours)
+    lines.set_array(colors)
     ax.add_collection(lines)
     if ranks[0] == 0:
         ax.plot(*points[0], "o", ms=8, color=RAMP(0.0), mec="white", mew=2, zorder=3)
@@ -102,7 +117,7 @@ def frame(ax, nx, ny, xlabel, ylabel):
     ax.set_ylabel(ylabel, color=MUTED)
 
 
-def colourbar(fig, axes, norm, count):
+def colorbar(fig, axes, norm, count):
     bar = fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=RAMP), ax=axes, shrink=0.8, pad=0.02)
     bar.set_ticks([0, count - 1])
     bar.set_ticklabels(["start (o)", "end (s)"])
@@ -126,14 +141,14 @@ def draw_pure(spec, heading, path):
     with sfcurve.Curve(spec) as curve:
         visits = cells(curve)
         nx, ny = (leaf.cells for leaf in curve.leaves)
-        names = [leaf.name for leaf in curve.leaves]
+        names = [("level of " if has_levels(leaf) else "") + leaf.name for leaf in curve.leaves]
         points = [o for _, o in visits]
         norm = Normalize(0, len(points) - 1)
         scale = 7.0 / max(nx, ny)
         fig, ax = plt.subplots(figsize=(nx * scale + 1.8, ny * scale + 1.4), dpi=150)
         frame(ax, nx, ny, names[0], names[1])
         draw_path(ax, points, list(range(len(points))), norm, len(points) - 1)
-        colourbar(fig, ax, norm, len(points))
+        colorbar(fig, ax, norm, len(points))
         title(ax, heading, spec, curve)
         fig.savefig(path, facecolor="white", bbox_inches="tight", pad_inches=0.3)
         plt.close(fig)
@@ -152,10 +167,50 @@ def draw_composed(spec, heading, path):
             frame(ax, nx, ny, names[1], names[2] if t == 0 else "")
             draw_path(ax, [p for _, p in mine], [r for r, _ in mine], norm, len(visits) - 1)
             ax.set_title(f"{names[0]} = {t}", color=TEXT, fontsize=10)
-        colourbar(fig, list(axes), norm, len(visits))
+        colorbar(fig, list(axes), norm, len(visits))
         title(axes[0], heading, spec, curve)
         fig.savefig(path, facecolor="white", bbox_inches="tight", pad_inches=0.3)
         plt.close(fig)
+
+
+def draw_extremes(path, columns=16, rows=40_000, top=0.01):
+    """Which rows hold the top values of each column, in index order."""
+    rng = random.Random(7)
+    table = [[rng.random() for _ in range(columns)] for _ in range(rows)]
+    dims = ", ".join(f"c{k}:[{1 - top}]" for k in range(columns))
+    panels = [
+        (f"h({dims})", "Hilbert curve: rows that stand out in two columns lie scattered among the rest"),
+        (f"runnerup({dims})", "Runner-up curve: they come first, and then each column has a single run"),
+    ]
+    fig, axes = plt.subplots(2, 1, figsize=(12, 7.8), dpi=150)
+    for ax, (spec, heading) in zip(axes, panels):
+        with sfcurve.Curve(spec) as curve:
+            order = sorted(table, key=curve.index)
+        tops = [[k for k, v in enumerate(row) if v >= 1 - top] for row in order]
+        tops = [ks for ks in tops if ks]
+        for color, alone in [(ALONE, True), (SHARED, False)]:
+            marks = [(at, k) for at, ks in enumerate(tops) if (len(ks) == 1) == alone for k in ks]
+            ax.vlines([at for at, _ in marks], [k + 0.12 for _, k in marks], [k + 0.88 for _, k in marks],
+                      color=color, lw=0.7)
+        for k in range(1, columns):
+            ax.axhline(k, color=GRID, lw=0.6, zorder=0)
+        ax.set_xlim(-10, len(tops) + 10)
+        ax.set_ylim(columns, 0)
+        ax.set_xticks([])
+        ax.set_yticks([0.5, columns - 0.5], ["column 1", f"column {columns}"], color=MUTED)
+        ax.tick_params(length=0)
+        for side in ax.spines.values():
+            side.set_color(GRID)
+        ax.set_title(heading, loc="left", color=TEXT, fontsize=12)
+    ordinary = 1 - len(tops) / rows
+    axes[1].set_xlabel(f"rows in index order, leaving out the {ordinary:.0%} with no value in the top {top:.0%} of its column",
+                       color=MUTED)
+    keys = [Patch(color=ALONE, label=f"in the top {top:.0%} of this column only"),
+            Patch(color=SHARED, label=f"also in the top {top:.0%} of another")]
+    fig.tight_layout(rect=(0, 0.045, 1, 1))
+    fig.legend(handles=keys, loc="lower center", ncols=2, frameon=False, labelcolor=MUTED)
+    fig.savefig(path, facecolor="white")
+    plt.close(fig)
 
 
 def main():
@@ -165,7 +220,8 @@ def main():
         draw_pure(spec, heading, os.path.join(out, name + ".png"))
     for name, spec, heading in COMPOSED:
         draw_composed(spec, heading, os.path.join(out, name + ".png"))
-    print(f"wrote {len(PURE) + len(COMPOSED)} images to {out}")
+    draw_extremes(os.path.join(out, "extremes.png"))
+    print(f"wrote {len(PURE) + len(COMPOSED) + 1} images to {out}")
 
 
 if __name__ == "__main__":

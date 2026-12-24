@@ -102,6 +102,22 @@ public final class CurveTest {
             check(c.ranges(box, 32).stream().anyMatch(r -> r.contains(i)), "tiling plan");
             throwsIllegalArgument(() -> c.outlines(-1L), "");
         }
+        try (Curve c = new Curve("r(runnerup(cpu:[90,99], errors:[10,100,1000], lag:[5,50]), day:0:5:5)")) {
+            double inf = Double.POSITIVE_INFINITY;
+            double[][] box = {{-inf, inf}, {100, inf}, {-inf, inf}, {2, 3.5}};
+            List<IndexRange> ranges = c.ranges(box, 8);
+            Random rng = new Random(9);
+            for (int k = 0; k < 3000; k++) {
+                double[] row = {100 * rng.nextDouble(), 1 / rng.nextDouble(), 10 * rng.nextDouble(), rng.nextInt(5)};
+                long i = c.index(row);
+                boolean match = row[1] >= 100 && row[3] >= 2 && row[3] <= 3.5;
+                check(!match || ranges.stream().anyMatch(r -> r.contains(i)), "extreme row found");
+                check(match || ranges.stream().noneMatch(r -> r.contained() && r.contains(i)), "certified rows match");
+            }
+            long ordinary = c.index(0, 0, 0, 2);
+            check(ranges.stream().noneMatch(r -> r.contains(ordinary)), "ordinary rows are not read");
+        }
+        throwsIllegalArgument(() -> new Curve("runnerup(cpu:[99,90], errors:[10])"), "rising order");
         throwsIllegalArgument(() -> new Curve("q(x:0:1:4)"), "unknown curve family");
         try (Curve c = new Curve(small)) {
             throwsIllegalArgument(() -> c.index(1.0), "expected 3");

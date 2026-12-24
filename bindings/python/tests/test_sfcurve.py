@@ -1,4 +1,5 @@
 import itertools
+import math
 import random
 import sys
 import unittest
@@ -13,7 +14,7 @@ SMALL = "z(t:0:8:8, h(x:0:4:4, y:0:4:4))"
 
 
 def brute(curve, box):
-    """Indices of every cell whose centre lies in the box, by inversion."""
+    """Indices of every cell whose center lies in the box, by inversion."""
     return {i for i in range(curve.size) if all(lo <= v <= hi for v, (lo, hi) in zip(curve.invert(i), box))}
 
 
@@ -92,6 +93,26 @@ class CurveTest(unittest.TestCase):
             self.assertEqual(len(c.outlines(100)), 1)
             with self.assertRaises(SfcError):
                 c.outlines(c.size)
+
+    def test_extremes(self):
+        rng = random.Random(9)
+        with Curve("r(day:0:5:5, runnerup(cpu:[90,99], errors:[10,100,1000], lag:[5,50]))") as c:
+            self.assertEqual([leaf.cells for leaf in c.leaves], [5, 3, 4, 3])
+            for i in range(c.size):
+                self.assertEqual(c.index(c.invert(i)), i)
+            rows = [[rng.randrange(5), rng.uniform(0, 100), rng.paretovariate(0.7), rng.expovariate(0.1)]
+                    for _ in range(3000)]
+            for leaf, least in [(1, 99), (2, 100), (3, 5)]:
+                box = [(-math.inf, math.inf)] * 4
+                box[leaf] = (least, math.inf)
+                ranges = c.ranges(box, max_ranges=20)
+                for row in rows:
+                    held = [r for r in ranges if r.lower <= c.index(row) <= r.upper]
+                    self.assertTrue(held if row[leaf] >= least else not any(r.contained for r in held))
+                ordinary = {c.index([day, 0, 0, 0]) for day in range(5)}
+                self.assertFalse(ordinary & covered(ranges))
+        with self.assertRaisesRegex(SfcError, "rising order"):
+            Curve("runnerup(cpu:[99,90], errors:[10])")
 
     def test_errors_carry_messages(self):
         with self.assertRaisesRegex(SfcError, "unknown curve family"):

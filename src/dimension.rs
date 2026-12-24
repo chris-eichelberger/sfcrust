@@ -1,8 +1,11 @@
 //! User-space dimensions: continuous intervals discretized into ordinal cells.
 
+use std::sync::Arc;
+
 use crate::error::{Result, SfcError};
 
-/// A named interval `[min, max]` split into any number of equal cells.
+/// A named interval `[min, max]` split into any number of cells: equal ones,
+/// or [levels](Self::with_levels) cut at thresholds.
 ///
 /// The cardinality need not be a power of two. The value `max` belongs to the
 /// last cell.
@@ -12,6 +15,8 @@ pub struct Dimension {
     min: f64,
     max: f64,
     cells: u64,
+    /// Where each cell but the first starts, if the cells are levels.
+    thresholds: Option<Arc<[f64]>>,
 }
 
 /// A float as an unsigned key in value order (for non-NaN floats), so that
@@ -33,7 +38,7 @@ impl Dimension {
     /// Largest supported precision: beyond the 52-bit `f64` mantissa, extra
     /// cells cannot be distinguished. In practice the usable precision is
     /// lower when the bounds are far from zero: once a cell is only a few ulps
-    /// of its values wide, cell centres may round into a neighbouring cell.
+    /// of its values wide, cell centers may round into a neighboring cell.
     pub const MAX_BITS: u32 = 52;
 
     /// Largest supported cardinality, `2^MAX_BITS`.
@@ -66,7 +71,32 @@ impl Dimension {
                 Self::MAX_CELLS
             )));
         }
-        Ok(Self { name, min, max, cells })
+        Ok(Self { name, min, max, cells, thresholds: None })
+    }
+
+    /// Creates a dimension of levels cut at `thresholds`, which must rise.
+    /// Level 0 holds everything below the first threshold, and level `k`
+    /// everything from the `k`-th up to the next. There are no bounds: the
+    /// first and last levels reach to the smallest and largest `f64`.
+    ///
+    /// Use it for the values people ask about (alert limits, the 99th
+    /// percentile and up), or give it quantiles to index a column by rank.
+    pub fn with_levels(name: impl Into<String>, thresholds: &[f64]) -> Result<Self> {
+        let name = name.into();
+        let rising = thresholds.windows(2).all(|w| w[0] < w[1]);
+        if thresholds.is_empty() || !rising || !thresholds.iter().all(|t| t.is_finite() && *t > f64::MIN) {
+            return Err(SfcError::InvalidDimension(format!(
+                "'{name}' needs one or more finite thresholds in rising order, got {thresholds:?}"
+            )));
+        }
+        let cells = thresholds.len() as u64 + 1;
+        Ok(Self { name, min: f64::MIN, max: f64::MAX, cells, thresholds: Some(thresholds.into()) })
+    }
+
+    /// Where each level but the first starts, for a dimension made
+    /// [`with_levels`](Self::with_levels).
+    pub fn thresholds(&self) -> Option<&[f64]> {
+        self.thresholds.as_deref()
     }
 
     /// Longitude in degrees, `[-180, 180]`.
@@ -104,9 +134,19 @@ impl Dimension {
         self.cells
     }
 
-    /// Width of one cell.
+    /// Width of one cell; infinite for levels, which have no common width.
     pub fn cell_width(&self) -> f64 {
         (self.max - self.min) / self.cells() as f64
+    }
+
+    /// The share of the dimension that `[lo, hi]` spans: of its range, or for
+    /// levels, of their number.
+    pub(crate) fn share(&self, lo: f64, hi: f64) -> f64 {
+        let (lo, hi) = (lo.max(self.min), hi.min(self.max));
+        match &self.thresholds {
+            Some(_) if lo <= hi => (self.scale(hi) - self.scale(lo) + 1) as f64 / self.cells as f64,
+            _ => (hi - lo) / (self.max - self.min),
+        }
     }
 
     /// The ordinal of the cell holding `value`; an error outside the bounds.
@@ -132,10 +172,19 @@ impl Dimension {
         }
     }
 
-    /// The midpoint of a cell. Ordinals past the last cell are clamped.
+    /// The midpoint of a cell; for the first and last levels, which have
+    /// none, the value nearest their threshold. Ordinals past the last cell
+    /// are clamped.
     pub fn value(&self, ordinal: u64) -> f64 {
-        let (lo, hi) = self.cell(ordinal);
-        lo + (hi - lo) / 2.0
+        let o = ordinal.min(self.cells() - 1);
+        match &self.thresholds {
+            Some(_) if o == 0 => self.last_value(0),
+            Some(_) if o == self.cells() - 1 => self.first_value(o),
+            _ => {
+                let (lo, hi) = self.cell(o);
+                lo + (hi - lo) / 2.0
+            }
+        }
     }
 
     /// The bounds of a cell: its first value, and the first value of the
@@ -156,6 +205,9 @@ impl Dimension {
     fn first_value(&self, o: u64) -> f64 {
         if o == 0 {
             return self.min;
+        }
+        if let Some(t) = &self.thresholds {
+            return t[o as usize - 1];
         }
         // Binary search on ordered keys is binary search on values, at most
         // 64 steps.
@@ -220,16 +272,26 @@ impl Dimension {
     /// The cells user-space containment may certify for `[lo, hi]`: those
     /// wholly inside it, less the first and last cells of the dimension.
     /// Lenient indexing clamps out-of-bounds values (and NaN, into the first)
-    /// into the edge cells, so a record there may lie outside any query.
+    /// into the edge cells, so a record there may lie outside a query.
+    ///
+    /// Infinite bounds take those values in. With `hi` infinite the last cell
+    /// can be certified too, and an interval infinite both ways constrains
+    /// nothing, so it certifies every cell.
     pub fn certain_interval(&self, lo: f64, hi: f64) -> Result<Option<(u64, u64)>> {
         let last = self.cells() - 1;
+        if lo == f64::NEG_INFINITY && hi == f64::INFINITY {
+            return Ok(Some((0, last)));
+        }
         Ok(self.inner_interval(lo, hi)?.and_then(|(a, b)| {
-            let (a, b) = (a.max(1), b.min(last - 1));
+            let (a, b) = (a.max(1), if hi == f64::INFINITY { b } else { b.min(last - 1) });
             (a <= b).then_some((a, b))
         }))
     }
 
     fn scale(&self, value: f64) -> u64 {
+        if let Some(t) = &self.thresholds {
+            return t.partition_point(|&t| t <= value) as u64;
+        }
         let cells = self.cells() as f64;
         // Multiplying before dividing keeps edges that are exact in decimal,
         // such as 3.0 on [0, 7] with 7 cells, exact here too.
@@ -290,6 +352,45 @@ mod tests {
     }
 
     #[test]
+    fn levels_start_at_their_thresholds() {
+        let d = Dimension::with_levels("ms", &[250.0, 1000.0, 5000.0]).unwrap();
+        assert_eq!((d.cells(), d.bits(), d.thresholds()), (4, Some(2), Some(&[250.0, 1000.0, 5000.0][..])));
+        for (v, level) in [(-1e300, 0), (249.9, 0), (250.0, 1), (999.0, 1), (1000.0, 2), (5000.0, 3), (1e300, 3)] {
+            assert_eq!((d.ordinal(v).unwrap(), d.ordinal_lenient(v)), (level, level), "{v}");
+        }
+        assert!(d.ordinal(f64::INFINITY).is_err());
+        assert_eq!([f64::INFINITY, f64::NEG_INFINITY, f64::NAN].map(|v| d.ordinal_lenient(v)), [3, 0, 0]);
+        assert_eq!((d.cell(1), d.cell(3).0), ((250.0, 1000.0), 5000.0));
+        for level in 0..4 {
+            assert_eq!(d.ordinal(d.value(level)).unwrap(), level, "the value given for a level lies in it");
+        }
+        assert_eq!((d.value(0), d.value(1), d.value(3)), (250f64.next_down(), 625.0, 5000.0));
+        assert_eq!(d.ordinal_interval(300.0, 2000.0).unwrap(), Some((1, 2)));
+        assert_eq!(d.inner_interval(250.0, 2000.0).unwrap(), Some((1, 1)));
+        assert_eq!((d.share(1000.0, f64::INFINITY), d.share(0.0, 1.0)), (0.5, 0.25));
+        for bad in [&[][..], &[1.0, 1.0], &[2.0, 1.0], &[f64::NAN], &[f64::INFINITY], &[f64::MIN]] {
+            assert!(Dimension::with_levels("ms", bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn infinite_bounds_take_in_clamped_values() {
+        let any = (f64::NEG_INFINITY, f64::INFINITY);
+        let even = Dimension::new("x", 0.0, 8.0, 3).unwrap();
+        let levels = Dimension::with_levels("x", &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]).unwrap();
+        for d in [&even, &levels] {
+            // Edge cells hold values from outside the query's bounds, unless it has none there.
+            assert_eq!(d.certain_interval(0.0, 8.0).unwrap(), Some((1, 6)));
+            assert_eq!(d.certain_interval(2.0, any.1).unwrap(), Some((2, 7)));
+            assert_eq!(d.certain_interval(7.0, any.1).unwrap(), Some((7, 7)));
+            assert_eq!(d.certain_interval(7.5, any.1).unwrap(), None);
+            // NaN goes to the first cell, and only a query for anything holds it.
+            assert_eq!(d.certain_interval(any.0, 3.0).unwrap(), Some((1, 2)));
+            assert_eq!(d.certain_interval(any.0, any.1).unwrap(), Some((0, 7)));
+        }
+    }
+
+    #[test]
     fn lenient_ordinals_clamp() {
         let d = Dimension::new("x", 0.0, 8.0, 3).unwrap();
         assert_eq!(d.ordinal_lenient(-5.0), 0);
@@ -323,7 +424,7 @@ mod tests {
                 let eps = d.cell_width() * 1e-6 + 1e-9;
                 assert!(lo - eps <= v && v <= hi + eps, "{v} not in [{lo}, {hi}] at {bits} bits");
                 // Near the f64 limit a cell is only a few ulps wide, so its
-                // centre may round into a neighbour.
+                // center may round into a neighbor.
                 if bits <= 40 {
                     assert_eq!(d.ordinal(d.value(o)).unwrap(), o);
                 }

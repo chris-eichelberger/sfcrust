@@ -23,7 +23,8 @@ pub(super) fn span_split(len: u128) -> (u128, u128) {
 
 /// A run of one component's values, reduced to how it splits.
 enum Run<'a> {
-    /// Consecutive ordinals of a dimension, or values of an opaque curve.
+    /// Consecutive ordinals of a dimension, or values of an opaque curve or an
+    /// extremes component.
     Span(u128),
     /// Values of a curve whose tree always splits into `radix` equal parts.
     Even { len: u128, radix: u128 },
@@ -42,7 +43,7 @@ impl<'a> Run<'a> {
             return Self::Even { len: whole, radix: 2 };
         }
         match c {
-            Component::Dimension(_) => Self::Span(whole),
+            Component::Dimension(_) | Component::Extremes(_) => Self::Span(whole),
             Component::Tiling(t) => Self::Even { len: whole, radix: t.curve().system().split_radix() },
             Component::Extent(e) => Self::Element { curve: e.curve(), level: 0, alone: false },
             Component::Curve(child) => match &child.kind {
@@ -177,7 +178,7 @@ impl Component {
     pub(super) fn halves(&self) -> bool {
         self.cardinality().is_power_of_two()
             && match self {
-                Self::Dimension(_) => true,
+                Self::Dimension(_) | Self::Extremes(_) => true,
                 Self::Extent(_) => false,
                 Self::Tiling(t) => t.curve().system().split_radix() == 2,
                 Self::Curve(c) => match &c.kind {

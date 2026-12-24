@@ -121,7 +121,7 @@ pub unsafe extern "C" fn sfc_curve_index_extent(
     status((*c).index_extent(view(lo, n), view(hi, n)).map(|h| *out = h))
 }
 
-/// Centre of the cell at `index`, one value per leaf, into `out`.
+/// Center of the cell at `index`, one value per leaf, into `out`.
 ///
 /// # Safety
 /// `c` live; `out` has room for `n` values.

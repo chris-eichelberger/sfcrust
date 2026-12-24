@@ -12,7 +12,7 @@ fn d(name: &str, cells: u64) -> crate::compose::Component {
 }
 
 /// Maximal runs of covered index values, whatever their flags.
-fn merged_runs(ranges: &[IndexRange]) -> usize {
+pub(super) fn merged_runs(ranges: &[IndexRange]) -> usize {
     ranges.windows(2).filter(|w| w[0].upper + 1 != w[1].lower).count() + usize::from(!ranges.is_empty())
 }
 

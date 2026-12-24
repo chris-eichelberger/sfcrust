@@ -14,15 +14,19 @@
 //! slot counts from its own state. A misaligned slot asks the child's
 //! interval oracle, which covers any run of child values with maximal child
 //! nodes. An opaque slot counts against the child's own plan, as a sandwich:
-//! its contained ranges certainly match, the rest possibly do.
+//! its contained ranges certainly match, the rest possibly do. An extremes
+//! slot counts the same way against its exact plan, but weighs each value by
+//! the rows expected there: one value holds nearly all of them.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
+use std::sync::{Mutex, PoisonError};
 
 use super::runs::span_split;
-use super::{padded_region, Component, ComposedCurve, Extent, HullPlanner, Kind, Schedule, Tiling};
+use super::{padded_region, Component, ComposedCurve, Extent, Extremes, HullPlanner, Kind, Schedule, Tiling};
 use crate::compose::ComposedPlanner;
+use crate::density::Density;
 use crate::engine::{refine_and_select, Cell, Mark, Matcher, Plan, PlanStats, Refine};
 use crate::error::Result;
 use crate::range::{Containment, IndexRange, RangeComputeHints};
@@ -51,8 +55,8 @@ impl Ids {
 /// A cell of a composed index tree.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum State {
-    /// An inclusive run of a leaf dimension's ordinals, or of an opaque
-    /// curve's index values.
+    /// An inclusive run of a leaf dimension's ordinals, or of the index values
+    /// of an opaque curve or an extremes component.
     Span(u64, u64),
     /// A combinator cell: the run and one state id per slot.
     Product { lo: u64, len: u128, slots: Ids },
@@ -168,6 +172,8 @@ pub(crate) struct Ctx {
     inner_flat: Vec<(u64, u64)>,
     /// Plans of opaque nested curves, by address.
     opaque: HashMap<usize, Vec<IndexRange>>,
+    /// Exact plans of extremes components, by address.
+    extremes: HashMap<usize, Vec<IndexRange>>,
     /// How extent leaves must relate to the query.
     predicate: Predicate,
     /// Treat every nested slot of a transform as misaligned (for tests).
@@ -211,6 +217,7 @@ impl Ctx {
             inner,
             inner_flat,
             opaque: HashMap::new(),
+            extremes: HashMap::new(),
             predicate,
             force_oracle,
             oracle: RefCell::new(HashMap::default()),
@@ -328,12 +335,67 @@ impl Tiling {
     }
 }
 
+impl Extremes {
+    fn key(&self) -> usize {
+        self as *const Self as usize
+    }
+
+    /// Expected rows at the index values `[a, b]`, against the exact plan.
+    fn counts(&self, a: u64, b: u64, ctx: &Ctx) -> Counts {
+        let ranges = &ctx.extremes[&self.key()];
+        let start = ranges.partition_point(|r| r.upper < a);
+        let mut c = Counts::exact(0, u128::from(self.curve().expected(a, b)));
+        for r in ranges[start..].iter().take_while(|r| r.lower <= b) {
+            let n = u128::from(self.curve().expected(r.lower.max(a), r.upper.min(b)));
+            c.upper += n;
+            if r.contained {
+                c.lower += n;
+            }
+        }
+        c
+    }
+
+    /// Cuts the heaviest run that cannot match out of the index values
+    /// `[a, b]`, or if all can, the heaviest that surely does. Leaves one
+    /// part, or none, if there is nothing to cut.
+    fn cut(&self, a: u64, b: u64, ctx: &Ctx) -> Vec<State> {
+        let ranges = ctx.extremes.get(&self.key()).map_or(&[][..], Vec::as_slice);
+        let near = ranges[ranges.partition_point(|r| r.upper < a)..].iter().take_while(|r| r.lower <= b);
+        let mut runs = Vec::new();
+        let mut at = a;
+        for r in near.clone() {
+            if at < r.lower {
+                runs.push((at, r.lower - 1));
+            }
+            at = r.upper + 1;
+        }
+        if at <= b {
+            runs.push((at, b));
+        }
+        if runs.is_empty() {
+            runs.extend(near.filter(|r| r.contained).map(|r| (r.lower.max(a), r.upper.min(b))));
+        }
+        let Some((lo, hi)) = runs.into_iter().max_by_key(|&(lo, hi)| self.curve().expected(lo, hi)) else {
+            return Vec::new();
+        };
+        let mut out = vec![State::Span(lo, hi)];
+        if a < lo {
+            out.insert(0, State::Span(a, lo - 1));
+        }
+        if hi < b {
+            out.push(State::Span(hi + 1, b));
+        }
+        out
+    }
+}
+
 impl Component {
     fn root_state(&self, ctx: &Ctx) -> State {
         match self {
             Self::Dimension(d) => State::Span(0, d.cells() - 1),
             Self::Extent(e) => State::Extent(IndexTree::root(e.curve())),
             Self::Tiling(t) => State::Tile(t.curve().root()),
+            Self::Extremes(e) => State::Span(0, (e.curve().size() - 1) as u64),
             Self::Curve(c) if c.is_opaque() => State::Span(0, (c.size() - 1) as u64),
             Self::Curve(c) => c.root_state(ctx),
         }
@@ -367,6 +429,7 @@ impl Component {
             (Self::Curve(c), State::Span(a, b)) => sandwich(&ctx.opaque[&key(c)], *a, *b),
             (Self::Extent(e), State::Extent(node)) => e.counts(node, ctx, leaf),
             (Self::Tiling(t), State::Tile(node)) => t.counts(node, ctx, leaf),
+            (Self::Extremes(e), State::Span(a, b)) => e.counts(*a, *b, ctx),
             (Self::Curve(c), _) => c.counts(state, ctx, leaf),
             _ => unreachable!("state does not belong to this component"),
         }
@@ -382,6 +445,7 @@ impl Component {
             }
             Self::Extent(e) => e.counts(&IndexTree::root(e.curve()), ctx, leaf).upper,
             Self::Tiling(t) => t.counts(&t.curve().root(), ctx, leaf).upper,
+            Self::Extremes(e) => ctx.extremes[&e.key()].iter().map(IndexRange::cells).sum(),
             Self::Curve(c) => c.matched(ctx, leaf),
         }
     }
@@ -393,7 +457,7 @@ impl Component {
             return Counts::ZERO;
         }
         let b = b.min((self.cardinality() - 1) as u64);
-        if let Self::Dimension(_) = self {
+        if let Self::Dimension(_) | Self::Extremes(_) = self {
             return self.counts(&State::Span(a, b), ctx, leaf);
         }
         let key = (self as *const Self as usize, a, b);
@@ -401,7 +465,7 @@ impl Component {
             return c;
         }
         let c = match self {
-            Self::Dimension(_) => unreachable!("dimensions are counted directly"),
+            Self::Dimension(_) | Self::Extremes(_) => unreachable!("plain spans are counted directly"),
             Self::Curve(c) if c.is_opaque() => self.counts(&State::Span(a, b), ctx, leaf),
             Self::Curve(c) => c.cover_from_root(a, b, ctx, leaf),
             Self::Extent(e) => e.cover(&IndexTree::root(e.curve()), a, b, ctx, leaf),
@@ -457,16 +521,29 @@ impl ComposedCurve {
         schedule.pick(lens.filter(|&(_, len)| len > 1)).map(|(j, _)| j)
     }
 
+    /// The parts slot `j` of a combinator splits into. Row-major order is the
+    /// same however its slots split, so there an extremes slot is cut by its
+    /// own plan.
+    fn split_slot(&self, schedule: Schedule, j: usize, slot: &State, ctx: &Ctx) -> Vec<State> {
+        if let (Schedule::Concat, Component::Extremes(e), State::Span(a, b)) = (schedule, &self.components[j], slot) {
+            let parts = e.cut(*a, *b, ctx);
+            if parts.len() > 1 {
+                return parts;
+            }
+        }
+        let mut parts = Vec::new();
+        self.components[j].children(slot, ctx, &mut parts);
+        parts
+    }
+
     pub(crate) fn children(&self, state: &State, ctx: &Ctx, out: &mut Vec<State>) {
         match (&self.kind, *state) {
             (Kind::Combinator { schedule, .. }, State::Product { lo, len, slots }) => {
                 let Some(j) = self.pick(*schedule, slots, ctx) else { return };
                 let slot = ctx.get(ctx.slot(slots, j));
                 let others = len / slot.run().1;
-                let mut parts = Vec::new();
-                self.components[j].children(&slot, ctx, &mut parts);
                 let mut offset = u128::from(lo);
-                for part in parts {
+                for part in self.split_slot(*schedule, j, &slot, ctx) {
                     let part_len = part.run().1;
                     let id = ctx.alloc(part);
                     let child_slots = ctx.arena.borrow_mut().ids_with(slots, j, id);
@@ -605,6 +682,22 @@ impl ComposedCurve {
         self.cover(&self.root_state(ctx), a, b, ctx, leaf)
     }
 
+    /// Valid values up to and including `index`. In row-major order that is
+    /// mixed-radix arithmetic, with each digit worth what comes before it.
+    pub(crate) fn valid_through(&self, index: u64, ctx: &Ctx) -> u128 {
+        if !matches!(self.kind, Kind::Combinator { schedule: Schedule::Concat, .. }) {
+            return self.cover_from_root(0, index, ctx, 0).valid;
+        }
+        let (mut leaf, mut before, mut at) = (0, 0, 1);
+        for (c, v) in self.components.iter().zip(super::runs::invert(self, Schedule::Concat, index)) {
+            let valid = |a, b| c.oracle(a, b, ctx, leaf).valid;
+            before = before * valid(0, u64::MAX) + at * v.checked_sub(1).map_or(0, |b| valid(0, b));
+            at *= valid(v, v);
+            leaf += c.leaf_count();
+        }
+        before + at
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn cover_tree(
         &self,
@@ -724,6 +817,8 @@ struct ComposedRefine<'a> {
     leaf_at: Vec<usize>,
     /// Build every child's state, as before the lazy split (for tests).
     eager: bool,
+    /// Weighs gaps, for plans of a composition whose counts are weights.
+    weigher: Option<Weigher<'a>>,
 }
 
 impl<'a> ComposedRefine<'a> {
@@ -737,7 +832,7 @@ impl<'a> ComposedRefine<'a> {
                 Some(first)
             })
             .collect();
-        Self { curve, ctx, leaf_at, eager: false }
+        Self { curve, ctx, leaf_at, eager: false, weigher: None }
     }
 
     /// A cell, with its root slots' counts kept so that children recount
@@ -782,10 +877,8 @@ impl<'a> ComposedRefine<'a> {
         let slot = ctx.get(ctx.slot(slots, j));
         let others = len / slot.run().1;
         let component = &self.curve.components[j];
-        let mut parts = Vec::new();
-        component.children(&slot, ctx, &mut parts);
         let mut offset = u128::from(lo);
-        for part in parts {
+        for part in self.curve.split_slot(schedule, j, &slot, ctx) {
             let child_len = part.run().1 * others;
             let cj = component.counts(&part, ctx, self.leaf_at[j]);
             let total = self.replaced(pc, j, cj);
@@ -847,8 +940,63 @@ impl<'a> ComposedRefine<'a> {
     }
 }
 
+/// The rows expected in runs of a weighted composition's index: what its
+/// counts call valid, for a query that takes everything. Scaled so that the
+/// average index value counts for one, as in other compositions.
+pub(crate) struct Weigher<'a> {
+    curve: &'a ComposedCurve,
+    unit: f64,
+    /// Counts up to and including an index value, for those asked about: the
+    /// ends of a plan's ranges, over and over.
+    through: Mutex<(Ctx, HashMap<u64, u128>)>,
+}
+
+impl<'a> Weigher<'a> {
+    /// `None` for a composition that counts index values.
+    pub(crate) fn of(curve: &'a ComposedCurve) -> Result<Option<Self>> {
+        if !curve.is_weighted() {
+            return Ok(None);
+        }
+        let any = vec![(f64::NEG_INFINITY, f64::INFINITY); curve.leaf_count()];
+        let ctx = context(curve, &any, Predicate::Intersects, &RangeComputeHints::default(), false)?;
+        let unit = curve.size as f64 / curve.weight as f64;
+        Ok(ctx.map(|ctx| Self { curve, unit, through: Mutex::new((ctx, HashMap::new())) }))
+    }
+
+    fn through(&self, index: u64) -> u128 {
+        let mut guard = self.through.lock().unwrap_or_else(PoisonError::into_inner);
+        let (ctx, known) = &mut *guard;
+        *known.entry(index).or_insert_with(|| {
+            let valid = self.curve.valid_through(index, ctx);
+            *ctx.arena.borrow_mut() = Arena::default();
+            valid
+        })
+    }
+}
+
+impl std::fmt::Debug for Weigher<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Weigher").field("curve", self.curve).finish()
+    }
+}
+
+impl Density for Weigher<'_> {
+    fn mass(&self, lo: u64, hi: u64) -> f64 {
+        let before = lo.checked_sub(1).map_or(0, |i| self.through(i));
+        (self.through(hi) - before) as f64 * self.unit
+    }
+}
+
 impl Refine for ComposedRefine<'_> {
     type State = CellState;
+
+    fn density(&self) -> Option<&dyn Density> {
+        self.weigher.as_ref().map(|w| w as &dyn Density)
+    }
+
+    fn unit(&self) -> f64 {
+        self.weigher.as_ref().map_or(1.0, |w| w.unit)
+    }
 
     fn mark(&self) -> Mark {
         let a = self.ctx.arena.borrow();
@@ -909,6 +1057,22 @@ fn plan_opaque(
     Ok(())
 }
 
+/// Exact plans of the extremes components under `curve`, depth-first.
+fn plan_extremes(curve: &ComposedCurve, ctx: &mut Ctx, leaf: &mut usize) {
+    for c in &curve.components {
+        match c {
+            Component::Extremes(e) => {
+                let own = *leaf..*leaf + e.dimensions().len();
+                let ranges = e.curve().matches(&ctx.leaves[own.clone()], &ctx.inner[own.clone()]);
+                ctx.extremes.insert(e.key(), ranges);
+                *leaf = own.end;
+            }
+            Component::Curve(child) => plan_extremes(child, ctx, leaf),
+            other => *leaf += other.leaf_count(),
+        }
+    }
+}
+
 /// The per-query context, or `None` if the query misses a leaf entirely.
 fn context(
     curve: &ComposedCurve,
@@ -935,6 +1099,7 @@ fn context(
     if !curve.is_opaque() {
         plan_opaque(curve, query, hints, &mut ctx.opaque)?;
     }
+    plan_extremes(curve, &mut ctx, &mut 0);
     Ok(Some(ctx))
 }
 
@@ -955,7 +1120,8 @@ pub(crate) fn plan(
         let stats = PlanStats { matched, scanned, waste: scanned.saturating_sub(matched), ..PlanStats::default() };
         return Ok(Plan { ranges, stats });
     }
-    refine_and_select(&ComposedRefine::new(curve, ctx), hints, matched)
+    let r = ComposedRefine { weigher: Weigher::of(curve)?, ..ComposedRefine::new(curve, ctx) };
+    refine_and_select(&r, hints, matched)
 }
 
 /// A skip-scan matcher for `query` on `curve`. Opaque curves are matched
@@ -982,8 +1148,7 @@ pub(crate) fn plan_eager(curve: &ComposedCurve, query: &[(f64, f64)], predicate:
     if curve.is_opaque() {
         return plan(curve, query, predicate, hints, false);
     }
-    let mut r = ComposedRefine::new(curve, ctx);
-    r.eager = true;
+    let r = ComposedRefine { eager: true, weigher: Weigher::of(curve)?, ..ComposedRefine::new(curve, ctx) };
     refine_and_select(&r, hints, matched)
 }
 

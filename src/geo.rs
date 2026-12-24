@@ -10,7 +10,7 @@ pub trait SpaceFillingCurve2D {
     /// Index of the cell holding `(x, y)`. Out-of-bounds values are clamped.
     fn to_index(&self, x: f64, y: f64) -> u64;
 
-    /// Centre of the cell at `index`.
+    /// Center of the cell at `index`.
     fn to_point(&self, index: u64) -> Result<(f64, f64)>;
 
     /// Ranges covering the box `[xmin, xmax] x [ymin, ymax]`. With `None`,

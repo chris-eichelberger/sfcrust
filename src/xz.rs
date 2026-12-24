@@ -410,7 +410,7 @@ impl UserXz {
             }
             all.push(self.curve.plan_cells(&outer, inner.as_deref(), predicate, hints)?);
         }
-        Ok(crate::engine::merge_plans(all, hints).ranges)
+        Ok(crate::engine::merge_plans(all, hints, None).ranges)
     }
 }
 

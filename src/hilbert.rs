@@ -19,7 +19,7 @@ use crate::tree::{self, IndexTree, Region, Section};
 /// A compact Hilbert curve with per-dimension precision.
 ///
 /// With equal precisions it is the ordinary Hilbert curve: consecutive
-/// indices are neighbouring cells. With unequal precisions it keeps the order
+/// indices are neighboring cells. With unequal precisions it keeps the order
 /// of the Hilbert curve on the enclosing hypercube, but may jump between
 /// consecutive indices.
 #[derive(Debug, Clone, PartialEq, Eq)]

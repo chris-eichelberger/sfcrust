@@ -2,7 +2,7 @@
 //! dimensions, as one input of a composition.
 
 use crate::dimension::Dimension;
-use crate::error::Result;
+use crate::error::{Result, SfcError};
 use crate::tile::{TileCurve, TileSystem};
 
 /// A composition input that indexes points of a plane by hexagons, dragon
@@ -23,6 +23,9 @@ impl Tiling {
     /// `radix^levels` tiles of `system` over the plane of `x` and `y`. Each
     /// needs enough cells to tell tiles apart; more cost nothing.
     pub fn new(system: TileSystem, levels: u32, x: Dimension, y: Dimension) -> Result<Self> {
+        if let Some(d) = [&x, &y].into_iter().find(|d| d.thresholds().is_some()) {
+            return Err(SfcError::Composition(format!("a tiling needs evenly spaced dimensions; '{}' has levels", d.name())));
+        }
         let curve = TileCurve::new(system, levels, x.cells(), y.cells())?;
         Ok(Self { curve, dims: [x, y] })
     }

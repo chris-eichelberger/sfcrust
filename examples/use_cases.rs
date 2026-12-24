@@ -3,8 +3,9 @@
 //!
 //! `cargo run --release --example use_cases [section] [seed]`
 //!
-//! Sections: layouts, priorities, telemetry, files, curves, boxes, skew,
-//! stores, dimensions, skip. All of them by default, in about two minutes.
+//! Sections: layouts, priorities, telemetry, files, extremes, curves, boxes,
+//! skew, stores, dimensions, skip. All of them by default, in about two
+//! minutes.
 //!
 //! Every section builds synthetic records, sorts them by index as a key-value
 //! store would, and counts what plans read. The main measure is records read
@@ -17,9 +18,9 @@ use std::ops::AddAssign;
 use std::sync::Arc;
 use std::time::Instant;
 
-use sfcurve::compose::{Component, ComposedCurve, Extent, Tiling};
+use sfcurve::compose::{Component, ComposedCurve, Extent, Extremes, Tiling};
 use sfcurve::engine::Plan;
-use sfcurve::{Dimension, Histogram, IndexRange, Predicate, RangeComputeHints, TileSystem};
+use sfcurve::{Density, Dimension, Histogram, IndexRange, Predicate, RangeComputeHints, TileSystem};
 
 struct Rng(u64);
 
@@ -77,6 +78,11 @@ impl<const N: usize> Layout<N> {
     fn plain(name: &str, curve: ComposedCurve, order: &'static [usize]) -> Self {
         let pick = move |r: &Row<N>| -> Bounds { order.iter().map(|&k| r[k]).collect() };
         Self { name: name.into(), curve, leaves: Box::new(pick), boxes: Box::new(move |q| vec![pick(q)]) }
+    }
+
+    /// A layout whose leaves are all of the attributes, in order.
+    fn whole(name: &str, curve: ComposedCurve) -> Self {
+        Self { name: name.into(), curve, leaves: Box::new(|r| r.to_vec()), boxes: Box::new(|q| vec![q.to_vec()]) }
     }
 }
 
@@ -499,6 +505,152 @@ fn files(rng: &mut Rng) {
     }
 }
 
+/// A query interval that holds everything.
+const ANY: (f64, f64) = (f64::NEG_INFINITY, f64::INFINITY);
+
+/// Rows of many columns, with each value replaced by the share of its column
+/// below it: any distribution looks the same that way. `shared` correlates
+/// the normal values behind them.
+fn wide<const N: usize>(rng: &mut Rng, rows: usize, shared: f64) -> Vec<Row<N>> {
+    let mut table: Vec<Row<N>> = (0..rows)
+        .map(|_| {
+            let common = shared.sqrt() * rng.normal();
+            [(); N].map(|()| (common + (1.0 - shared).sqrt() * rng.normal(), 0.0))
+        })
+        .collect();
+    for k in 0..N {
+        let mut order: Vec<(f64, u32)> = table.iter().zip(0..).map(|(r, i)| (r[k].0, i)).collect();
+        order.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        for (place, (_, i)) in order.into_iter().enumerate() {
+            let share = place as f64 / rows as f64;
+            table[i as usize][k] = (share, share);
+        }
+    }
+    table
+}
+
+/// The rows in the top share of one column, for each of the first `n` columns.
+fn extreme<const N: usize>(n: usize, top: f64) -> Vec<Row<N>> {
+    (0..n).map(|k| std::array::from_fn(|j| if j == k { (1.0 - top, f64::INFINITY) } else { ANY })).collect()
+}
+
+/// The records at each index value: what a perfect histogram would know.
+#[derive(Debug)]
+struct Counts(Vec<u64>);
+
+impl Density for Counts {
+    fn mass(&self, lo: u64, hi: u64) -> f64 {
+        (self.0.partition_point(|&k| k <= hi) - self.0.partition_point(|&k| k < lo)) as f64
+    }
+}
+
+/// Wide tables, any column of which may be asked for its extreme values.
+fn extremes(rng: &mut Rng) {
+    const TOPS: [f64; 3] = [0.01, 0.001, 0.0001];
+    let levels = |n: usize| -> Vec<Dimension> {
+        (0..n).map(|k| Dimension::with_levels(format!("c{k}"), &TOPS.map(|t| 1.0 - t)).unwrap()).collect()
+    };
+    let runner_up = |n: usize| -> Component { Extremes::new(levels(n)).unwrap().into() };
+    let hilbert = |n: usize| h(levels(n).into_iter().map(Component::from).collect());
+    let ranks = |n: usize, bits: u32| h((0..n).map(|k| unit(&format!("c{k}"), bits)).collect());
+
+    let columns = ["Layout", "top 1%, 4 ranges", "16", "64", "top 0.1%, 4 ranges", "16", "64", "top 0.01%, 4 ranges", "16", "64"];
+    for (what, shared) in [("independent", 0.0), ("correlated by 0.5", 0.5)] {
+        let rows = wide::<16>(rng, 1_000_000, shared);
+        heading(&format!("Extreme values of any one of 16 columns, {what}: records read per match (seeks)"), &columns);
+        for (l, exact) in [
+            (Layout::whole("`h` over 16 equal ranks", ranks(16, 4)), false),
+            (Layout::whole("`h` over the levels", hilbert(16)), false),
+            (Layout::whole("the same, given exact counts", hilbert(16)), true),
+            (Layout::whole("`runnerup`", r(vec![runner_up(16)])), false),
+        ] {
+            let table = Table::new(&l, &rows);
+            let counts = Arc::new(Counts(table.keys.clone()));
+            let hints = |m| if exact { budget(m).with_density(counts.clone()) } else { budget(m) };
+            let cells = TOPS.iter().flat_map(|&t| [4, 16, 64].map(|m| table.run(&extreme(16, t), &hints(m)).cell()));
+            row(std::iter::once(l.name.clone()).chain(cells));
+        }
+        // Filed by the most extreme column alone, a row in the top of column
+        // k can be under any column, wherever that one is as extreme.
+        let cells = TOPS.iter().flat_map(|&top| {
+            let read = rows.iter().filter(|r| r.iter().any(|v| v.0 >= 1.0 - top)).count();
+            let matched = (0..16).map(|k| rows.iter().filter(|r| r[k].0 >= 1.0 - top).count()).sum();
+            [String::new(), Cost { queries: 16, read: 16 * read, matched, certified: 0, seeks: 16 * 16 }.cell(), String::new()]
+        });
+        row(std::iter::once("by the most extreme column, then its level".into()).chain(cells));
+    }
+
+    let columns = ["Columns", "`h` over the levels, given exact counts, 16 ranges", "`runnerup`, 4 ranges", "Index bits: `h`", "`runnerup`"];
+    heading("The top 0.1% by number of columns, in a quarter of a million rows", &columns);
+    fn across<const N: usize>(rng: &mut Rng, other: Option<ComposedCurve>, mine: ComposedCurve) {
+        let rows = wide::<N>(rng, 250_000, 0.0);
+        let bits = [2 * N as u32, mine.total_bits()].map(|b| b.to_string());
+        let mine = Layout::whole("", mine);
+        let mine = Table::new(&mine, &rows).run(&extreme(N, 0.001), &budget(4)).cell();
+        let other = other.map_or("does not fit".into(), |curve| {
+            let l = Layout::whole("", curve);
+            let table = Table::new(&l, &rows);
+            let counts = Arc::new(Counts(table.keys.clone()));
+            table.run(&extreme(N, 0.001), &budget(16).with_density(counts)).cell()
+        });
+        row([N.to_string(), other, mine].into_iter().chain(bits));
+    }
+    across::<4>(rng, Some(hilbert(4)), r(vec![runner_up(4)]));
+    across::<8>(rng, Some(hilbert(8)), r(vec![runner_up(8)]));
+    across::<16>(rng, Some(hilbert(16)), r(vec![runner_up(16)]));
+    across::<32>(rng, Some(hilbert(32)), r(vec![runner_up(32)]));
+    across::<64>(rng, None, r(vec![runner_up(64)]));
+
+    // Sixteen columns and the day.
+    let mut rows = wide::<17>(rng, 1_000_000, 0.0);
+    rows.iter_mut().for_each(|r| { let day = (r[16].0 * 365.0).floor(); r[16] = (day, day) });
+    let over = |days: f64| -> Vec<Row<17>> {
+        let mut queries = extreme(16, 0.001);
+        for (k, q) in queries.iter_mut().enumerate() {
+            let first = k as f64 * (365.0 - days) / 15.0;
+            q[16] = (first.floor(), first.floor() + days - 1.0);
+        }
+        queries
+    };
+    let shapes = [over(7.0), over(365.0)];
+    let columns = ["Layout", "1 week, 16 ranges", "64 ranges", "1 year, 16 ranges", "64 ranges"];
+    heading("The top 0.1% of any one of 16 columns, within a period: records read per match (seeks)", &columns);
+    let day = || dim("day", 0.0, 365.0, 365);
+    const LAST_FIRST: [usize; 17] = [16, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+    for l in [
+        Layout::plain("`r(day)`", r(vec![day()]), &LAST_FIRST[..1]),
+        Layout::plain("`r(day, runnerup)`", r(vec![day(), runner_up(16)]), &LAST_FIRST),
+        Layout::whole("`r(runnerup, day)`", r(vec![runner_up(16), day()])),
+    ] {
+        let table = Table::new(&l, &rows);
+        let cells = shapes.iter().flat_map(|q| [16, 64].map(|m| table.run(q, &budget(m)).cell()));
+        row(std::iter::once(l.name.clone()).chain(cells));
+    }
+
+    // Files skipped by each column's largest value. No planner is involved.
+    let rows = wide::<16>(rng, 1_000_000, 0.0);
+    heading("Share of 1,000 files read for the extreme values of one of 16 columns, skipping by maximum", &["Sorted by", "top 1%", "top 0.1%", "top 0.01%"]);
+    for (name, curve) in [
+        ("arrival", None),
+        ("`h` over 16 equal ranks", Some(ranks(16, 4))),
+        ("`h` over the levels", Some(hilbert(16))),
+        ("`runnerup`", Some(r(vec![runner_up(16)]))),
+    ] {
+        let mut order: Vec<(u64, &Row<16>)> =
+            rows.iter().map(|r| (curve.as_ref().map_or(0, |c| c.index(&r.map(|v| v.0)).unwrap()), r)).collect();
+        order.sort_by_key(|&(k, _)| k);
+        let largest = |file: &[(u64, &Row<16>)]| -> [f64; 16] {
+            std::array::from_fn(|k| file.iter().map(|(_, r)| r[k].0).fold(0.0, f64::max))
+        };
+        let files: Vec<[f64; 16]> = order.chunks(1000).map(largest).collect();
+        let cells = TOPS.map(|top| {
+            let read: usize = (0..16).map(|k| files.iter().filter(|f| f[k] >= 1.0 - top).count()).sum();
+            format!("{:.1}%", 100.0 * read as f64 / (16 * files.len()) as f64)
+        });
+        row(std::iter::once(name.to_string()).chain(cells));
+    }
+}
+
 /// The curves on their own: reads for square windows, cost, and shards.
 fn curves(rng: &mut Rng) {
     let points: Vec<Row<2>> = (0..1_000_000).map(|_| [rng.unit(), rng.unit()].map(|v| (v, v))).collect();
@@ -629,7 +781,7 @@ fn boxes(rng: &mut Rng) {
             Layout::plain("`xz(x:2^16, y:2^16)`", xz(16), &[0, 1]),
             Layout::plain("`xz(x:2^6, y:2^6)`", xz(6), &[0, 1]),
             Layout {
-                name: "centres on `h(x, y)`, queries grown to suit".into(),
+                name: "centers on `h(x, y)`, queries grown to suit".into(),
                 curve: h(vec![unit("x", 20), unit("y", 20)]),
                 leaves: Box::new(move |b| b.iter().map(|&b| middle(b)).collect()),
                 boxes: Box::new(move |q| vec![q.iter().map(|q| (q.0 - reach, q.1 + reach)).collect()]),
@@ -883,11 +1035,12 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let seed = args.iter().find_map(|a| a.parse().ok()).unwrap_or(7);
     let wanted: Vec<&String> = args.iter().filter(|a| a.parse::<u64>().is_err()).collect();
-    let sections: [Section; 10] = [
+    let sections: [Section; 11] = [
         ("layouts", layouts),
         ("priorities", priorities),
         ("telemetry", telemetry),
         ("files", files),
+        ("extremes", extremes),
         ("curves", curves),
         ("boxes", boxes),
         ("skew", skew),

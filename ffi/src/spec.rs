@@ -1,35 +1,43 @@
 //! The composition spec language, shared by every binding.
 //!
 //! ```text
-//! curve  := family "(" item ("," item)* ")"
-//! family := "z" | "h" | "r" | "p"          Z-order, compact Hilbert, row-major, Peano
-//! item   := curve | extent | tiling | dim
-//! extent := "xz" "(" dim ("," dim)* ")"    boxes over the dims, in XZ order
-//! tiling := system "(" levels "," dim "," dim ")"
-//! system := "hexagon" | "gosper" | "twindragon" | "dragon" | "triangle" | "sierpinski"
-//! dim    := name ":" number ":" number ":" cells
-//! cells  := integer | integer "^" integer
+//! curve    := family "(" item ("," item)* ")"
+//! family   := "z" | "h" | "r" | "p"          Z-order, compact Hilbert, row-major, Peano
+//! item     := curve | extent | tiling | extremes | dim
+//! extent   := "xz" "(" dim ("," dim)* ")"    boxes over the dims, in XZ order
+//! tiling   := system "(" levels "," dim "," dim ")"
+//! system   := "hexagon" | "gosper" | "twindragon" | "dragon" | "triangle" | "sierpinski"
+//! extremes := "runnerup" "(" dim ("," dim)* ")"
+//! dim      := name ":" number ":" number ":" cells
+//!           | name ":" "[" number ("," number)* "]"
+//! cells    := integer | integer "^" integer
 //! ```
 //!
 //! For example `r(t:0:168:168, h(lon:-180:180:2^16, lat:-90:90:2^16))`.
 //! Whitespace between tokens is ignored.
 //!
 //! A tiling has `levels` subdivisions; its dimensions' cells are the fine grid
-//! that values are rounded to, not the tiles. A tiling may also stand alone as
-//! the whole spec, as in `gosper(5, x:0:1:2^20, y:0:1:2^20)`.
+//! that values are rounded to, not the tiles. The second form of a dimension
+//! gives the thresholds where its levels start, in place of equal cells, as in
+//! `r(day:0:365:365, runnerup(cpu:[90,99], errors:[10,100,1000]))`.
+//!
+//! A tiling or extremes may also stand alone as the whole spec, as in
+//! `gosper(5, x:0:1:2^20, y:0:1:2^20)`.
 
-use sfcurve::compose::{Component, ComposedCurve, Extent, Tiling};
+use sfcurve::compose::{Component, ComposedCurve, Extent, Extremes, Tiling};
 use sfcurve::{Dimension, TileSystem};
 
 /// Parses a spec into a composed curve, or explains where it went wrong.
 pub fn parse(spec: &str) -> Result<ComposedCurve, String> {
     let mut p = Parser { s: spec.as_bytes(), at: 0 };
-    let system = p.word().parse::<TileSystem>().ok();
+    let word = p.word();
+    let alone = word == "runnerup" || word.parse::<TileSystem>().is_ok();
     p.at = 0;
-    let curve = match system {
+    let curve = if alone {
         // A row-major curve over one component keeps its index.
-        Some(_) => ComposedCurve::row_major(vec![p.item()?]).map_err(|e| p.error(&e.to_string()))?,
-        None => p.curve()?,
+        ComposedCurve::row_major(vec![p.item()?]).map_err(|e| p.error(&e.to_string()))?
+    } else {
+        p.curve()?
     };
     p.space();
     if p.at != p.s.len() {
@@ -115,12 +123,35 @@ impl Parser<'_> {
 
     fn dim_after_name(&mut self, name: &str) -> Result<Dimension, String> {
         self.expect(b':')?;
-        let min = self.number()?;
-        self.expect(b':')?;
-        let max = self.number()?;
-        self.expect(b':')?;
-        let cells = self.cells()?;
-        Dimension::with_cells(name, min, max, cells).map_err(|e| self.error(&format!("dimension '{name}': {e}")))
+        let dim = if self.eat(b'[') {
+            let mut thresholds = vec![self.number()?];
+            while self.eat(b',') {
+                thresholds.push(self.number()?);
+            }
+            self.expect(b']')?;
+            Dimension::with_levels(name, &thresholds)
+        } else {
+            let min = self.number()?;
+            self.expect(b':')?;
+            let max = self.number()?;
+            self.expect(b':')?;
+            Dimension::with_cells(name, min, max, self.cells()?)
+        };
+        dim.map_err(|e| self.error(&format!("dimension '{name}': {e}")))
+    }
+
+    /// Dimensions in parentheses.
+    fn dims(&mut self) -> Result<Vec<Dimension>, String> {
+        self.expect(b'(')?;
+        let mut dims = Vec::new();
+        loop {
+            let name = self.word().to_string();
+            dims.push(self.dim_after_name(&name)?);
+            if !self.eat(b',') {
+                self.expect(b')')?;
+                return Ok(dims);
+            }
+        }
     }
 
     fn items(&mut self) -> Result<Vec<Component>, String> {
@@ -156,17 +187,12 @@ impl Parser<'_> {
         self.space();
         match self.s.get(self.at) {
             Some(b'(') if word == "xz" => {
-                self.expect(b'(')?;
-                let mut dims = Vec::new();
-                loop {
-                    let name = self.word().to_string();
-                    dims.push(self.dim_after_name(&name)?);
-                    if !self.eat(b',') {
-                        break;
-                    }
-                }
-                self.expect(b')')?;
+                let dims = self.dims()?;
                 Ok(Extent::new(dims).map_err(|e| self.error(&format!("extent: {e}")))?.into())
+            }
+            Some(b'(') if word == "runnerup" => {
+                let dims = self.dims()?;
+                Ok(Extremes::new(dims).map_err(|e| self.error(&format!("runnerup: {e}")))?.into())
             }
             Some(b'(') => match word.parse::<TileSystem>() {
                 Ok(system) => Ok(self.tiling(system)?.into()),
@@ -186,7 +212,9 @@ impl Parser<'_> {
             "h" => ComposedCurve::hilbert,
             "r" => ComposedCurve::row_major,
             "p" => ComposedCurve::peano,
-            other => return Err(self.error(&format!("unknown curve family '{other}': use z, h, r or p, or a tile system"))),
+            other => {
+                return Err(self.error(&format!("unknown curve family '{other}': use z, h, r or p, a tile system or runnerup")))
+            }
         };
         let items = self.items()?;
         build(items).map_err(|e| self.error(&format!("{family}(...): {e}")))
@@ -210,6 +238,13 @@ mod tests {
         assert_eq!((g.size(), g.leaf_count()), (7u128.pow(5), 2));
         let t = parse("z(t:0:24:16, dragon(8, x:0:1:2^10, y:0:1:2^10))").unwrap();
         assert_eq!((t.size(), t.leaf_count()), (1 << 12, 3));
+        let x = parse("runnerup( cpu:[90, 99], errors : [1e1,100,1000], lag:[-5] )").unwrap();
+        assert_eq!((x.size(), x.leaf_count()), (14, 3));
+        assert_eq!(x.leaves()[1].thresholds(), Some(&[10.0, 100.0, 1000.0][..]));
+        let d = parse("r(day:0:365:365, runnerup(cpu:[90,99], errors:[10,100,1000]))").unwrap();
+        assert_eq!((d.size(), d.leaf_count()), (365 * 12, 3));
+        // Levels work wherever a dimension does, such as quantiles on a Hilbert curve.
+        assert_eq!(parse("h(price:[1,5,20], qty:[2,10,50])").unwrap().size(), 16);
     }
 
     #[test]
@@ -228,6 +263,11 @@ mod tests {
             ("gosper(3, x:0:1:2^10)", "expected ','"),
             ("gosper(6, x:0:1:4, y:0:1:4)", "needs a grid of at least"),
             ("z(t:0:1:4, dragon(99, x:0:1:4, y:0:1:4))", "2 to 64 levels"),
+            ("runnerup(x:[1])", "runnerup: "),
+            ("runnerup(x:[1], y:[2,1])", "rising order"),
+            ("runnerup(x:[1], y:[2 3])", "expected ']'"),
+            ("r(runnerup(x:[1], y:[]))", "expected a number"),
+            ("gosper(3, x:[1,2], y:0:1:2^10)", "evenly spaced"),
         ] {
             let err = parse(spec).unwrap_err();
             assert!(err.contains(needle), "{spec}: {err}");

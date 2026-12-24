@@ -124,7 +124,7 @@ pub enum Priority {
     BreadthFirst,
     /// Waste removed per range added, by one-step lookahead: a cell is split
     /// tentatively, scored by the waste its split removes over the ranges it
-    /// adds, and committed when it is still the best. Favours waste that a
+    /// adds, and committed when it is still the best. Favors waste that a
     /// few ranges can cut out over waste spread through fragments, which
     /// matters most at small budgets.
     WastePerRange,

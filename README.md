@@ -15,6 +15,8 @@ bindings for Python and Java.
   and XZ.
 - **Curves on other tiles.** Hexagons (with the Gosper curve), dragon tiles
   (with the Heighway dragon) and triangles (with the Sierpiński curve).
+- **A new curve for extremes.** The [runner-up curve](#the-runner-up-curve)
+  finds the rows with extreme values in any one of up to 64 columns.
 - **Composition.** Nest curves and dimensions, such as time Z-ordered with a
   Hilbert curve over longitude and latitude. Compositions that defeat
   locality are reported as diagnostics.
@@ -40,10 +42,11 @@ kinds of data and queries to curves that suit them.
 | Row-major | `RowMajorCurve` | any number; total bits ≤ 64 | power of two, may differ per dimension |
 | Peano | `PeanoCurve` | any number; dimensions × levels ≤ 40 | power of three, equal |
 | XZ (extents) | `XzCurve`, `XZ2`, `XZ3` | 1 to 3 (see [TODO](#todo)) | power of two, equal |
+| Runner-up (extremes) | `RunnerUpCurve` | 2 to 64 | 2 to 64 levels, may differ per dimension |
 
 | Z-order | Compact Hilbert | Peano |
 |:---:|:---:|:---:|
-| <img src="docs/images/z_order.png" width="270" alt="A Z-order path over 16 by 16 cells, jumping between blocks"> | <img src="docs/images/hilbert.png" width="270" alt="A Hilbert path over 16 by 16 cells, always stepping to a neighbour"> | <img src="docs/images/peano.png" width="270" alt="A Peano path over 27 by 27 cells, in vertical switchbacks"> |
+| <img src="docs/images/z_order.png" width="270" alt="A Z-order path over 16 by 16 cells, jumping between blocks"> | <img src="docs/images/hilbert.png" width="270" alt="A Hilbert path over 16 by 16 cells, always stepping to a neighbor"> | <img src="docs/images/peano.png" width="270" alt="A Peano path over 27 by 27 cells, in vertical switchbacks"> |
 
 Each path visits cells in index order, from light (circle) to dark (square).
 
@@ -106,6 +109,119 @@ let i = curve.index(&[36.5, 20.0, 70.0])?;
 let hexagon = &curve.outlines(i)?[0]; // its corners, in x and y
 ```
 
+### The runner-up curve
+
+Which rows are extreme in *this* column, when it could be any of dozens? Alerts
+on one of 16 server metrics ask that, and so do searches for the largest values
+of one of 40 sensors. An index for each column answers it, if you can keep that
+many up to date. The other curves here cannot: they share 64 bits among all of
+the columns, and a query that narrows only one reads most of the table.
+
+The runner-up curve is an order made for this question. Cut each column into
+levels: 0 for ordinary values, and higher the rarer they are. In every row, the
+column with the highest level is the winner, and the next highest is the
+runner-up. Rows are ordered by
+
+1. the runner-up's level, highest first;
+2. the winner;
+3. the winner's level, highest first.
+
+Without the first step, each column would have a leaderboard of the rows it
+wins. What spoils that plan is a row that stands out in two columns. It belongs
+on two leaderboards but is stored on one, so a query for the other column has to
+look through all of them. Few rows are like that, so this curve puts them
+first, where one range reads them all. What is left on the leaderboards is tidy:
+
+![Where the top 1% of each of 16 columns falls in index order. Along a Hilbert curve, rows that stand out twice are scattered through every column's block. Along the runner-up curve they come first, followed by one block for each column](docs/images/extremes.png)
+
+**What it guarantees.** The rows at level `q` or above in one column lie in at
+most `q + 1` ranges, however many columns there are. Any other row in those
+ranges has two other columns at level `q` or above. With `d` independent columns
+and a share `e` of rows at level `q` or above in each, that is about
+`1 + (d − 1)(d − 2)e / 2` rows read for each match.
+
+**What it saves.** Rows read for each match, in a million rows of 16 independent
+columns with levels at the top 1%, 0.1% and 0.01%:
+
+| Layout | top 1%, 4 ranges | 16 ranges | top 0.1%, 4 ranges | 16 ranges | top 0.01%, 4 ranges | 16 ranges |
+|---|---|---|---|---|---|---|
+| Hilbert over 16 equal ranks | 85.9 | 79.7 | 859 | 797 | 8594 | 7968 |
+| Hilbert over the same levels, given exact counts | 19.0 | 3.4 | 6.9 | 1.02 | 66.8 | 1.3 |
+| By the most extreme column, then its level | | 14.8 | | 15.9 | | 16.0 |
+| **Runner-up** | 1.9 | 1.7 | 1.09 | 1.07 | 1.01 | 1.01 |
+
+"Exact counts" is a density hint with the number of rows at every index value,
+which is the most that any histogram could tell the planner. The runner-up curve
+had no hint.
+
+In a composition, `compose::Extremes` puts the curve over your columns:
+
+```rust
+use sfcurve::compose::{ComposedCurve, Extremes};
+use sfcurve::{Dimension, RangeComputeHints};
+
+let curve = ComposedCurve::row_major(vec![
+    Extremes::new(vec![
+        // Levels start at the thresholds people ask about.
+        Dimension::with_levels("cpu", &[70.0, 90.0, 99.0])?,
+        Dimension::with_levels("errors", &[10.0, 100.0, 1000.0])?,
+        Dimension::with_levels("latency", &[250.0, 1000.0, 5000.0])?,
+        // and so on, up to 64 columns
+    ])?
+    .into(),
+    Dimension::with_cells("day", 0.0, 365.0, 365)?.into(),
+])?;
+
+// 100 errors or more, in the week from day 100.
+let any = (f64::NEG_INFINITY, f64::INFINITY);
+let query = [any, (100.0, f64::INFINITY), any, (100.0, 106.0)];
+let ranges = curve.ranges(&query, Some(&RangeComputeHints::default().with_max_ranges(16)))?;
+```
+
+**Choosing levels**
+
+- Start where a value is rarer than about 1 in `d² / 2`: the top 3% with 8
+  columns, 0.8% with 16, 0.2% with 32 and 0.05% with 64. If the columns are
+  independent, that keeps rows read below two for each match.
+- Then add only the thresholds that people ask for. A query for one that falls
+  between two levels reads from the lower, and every level adds a range to the
+  queries above it.
+- If low values are the extreme ones, index the negative. If both ends are,
+  index the distance from normal.
+
+**Put a date after it, not before.** With 64 ranges, `r(runnerup(…), day)` read
+1.08 rows for each match of the top 0.1% in one week, and 1.07 in a year. With
+the day first, the week cost the same but the year read 838, because each day
+needs a range of its own.
+
+**It sorts files, too.** With a table's rows in this order, queries for the top
+1% of one column read 2.1% of 1,000 files, skipping the rest by their maximum.
+Hilbert order read 3.4% of them over the same levels, and 71% over ranks.
+
+**When it is the wrong choice**
+
+- *For ordinary values.* Rows that are below the first level in every column
+  share one index value, so nothing narrows a query for them.
+- *When columns rise together.* At a correlation of 0.5, the runner-up row above
+  becomes 3.4, 3.0, 2.9, 2.5, 1.9 and 1.9. Keep one column of each group that
+  moves as one.
+- *When seeks are cheap, counts are exact and columns are few.* With 64 ranges,
+  Hilbert over the same levels read 1.2, 1.00 and 1.01 in this test. More columns
+  defeat it: with 32, it read 10.8 for the top 0.1% in 16 ranges, and the
+  runner-up curve 1.5 in 4.
+
+**How new is it?** Filing a row under its most extreme column is known from
+[iMinMax](https://www.comp.nus.edu.sg/~ooibc/iminmax.pdf), whose queries then
+have to look under every column, as in the third row of the table. What seems to
+be new is the use of the runner-up. A search of the literature found no order
+built on it; if you know of one, please open an issue.
+
+Strictly speaking, it visits every cell once only when there are two columns, as
+drawn below. With more, one index value stands for all rows with the same winner
+and the same two levels. That is how 16 columns of four levels fit in 8 bits.
+
+<img src="docs/images/runnerup.png" width="400" alt="The runner-up path over 8 by 8 levels, in L-shaped shells that start at the corner where both columns are most extreme and end at the corner where neither is">
+
 ## Quick start
 
 The crate is not yet on crates.io; depend on it by path or Git URL.
@@ -117,7 +233,7 @@ use sfcurve::geo::{HilbertCurve2D, SpaceFillingCurve2D};
 
 let sfc = HilbertCurve2D::new(16)?; // 16 bits each for longitude and latitude
 let idx = sfc.to_index(-77.0365, 38.8977);
-let (lon, lat) = sfc.to_point(idx)?; // centre of the cell
+let (lon, lat) = sfc.to_point(idx)?; // center of the cell
 
 for r in sfc.to_ranges(-77.1, 38.8, -76.9, 39.0, None)? {
     let (lower, upper, contained) = r.tuple();
@@ -206,23 +322,23 @@ composition alongside ordinary dimensions. `Predicate::Intersects` and
 ## Choosing a layout
 
 Which curve, over which columns, in what order? The advice here comes from
-measurements, not folklore. This prints them in a minute or two:
+measurements, not folklore. This prints them in about two minutes:
 
 ```sh
 cargo run --release --example use_cases
 ```
 
 It builds synthetic data (a million events around 300 cities over two years,
-device readings, sales, boxes, trips), sorts each set by index as a store
-would, and counts the records that plans read. **Reads** below are records
-read for each one that matches: 1.0 is perfect. Plans were limited to between 16
-and 256 ranges; the program prints each limit. Real data will differ, so try your
-own queries the same way before you commit.
+device readings, sales, wide tables, boxes, trips), sorts each set by index as a
+store would, and counts the records that plans read. **Reads** below are records
+read for each one that matches: 1.0 is perfect. Unless a table says otherwise,
+plans were limited to between 16 and 256 ranges; the program prints each limit.
+Real data will differ, so try your own queries the same way before you commit.
 
 Layouts are written in a short form of the [spec language](#bindings): `z` is
-Z-order, `h` Hilbert, `r` row-major, `p` Peano, `xz` XZ, and `lon:2^9` is a
-column of 2^9 cells. Interleaved columns without a count have the same number of
-cells.
+Z-order, `h` Hilbert, `r` row-major, `p` Peano, `xz` XZ, `runnerup` the runner-up
+curve, and `lon:2^9` is a column of 2^9 cells. Interleaved columns without a count
+have the same number of cells.
 
 ### Start from the use case
 
@@ -238,11 +354,12 @@ cells.
 | Things with a size: buildings, fields, coverage | What touches this window? | `xz(x, y)` | One entry each, whatever the size |
 | Trips, bookings, outages | What was going on here, then? | `r(day, xz(lon, lat))` by first day | Start the query earlier by the longest trip |
 | Tables in files: Parquet, Delta, Iceberg | Filters on two or three columns | sort rows by `h(a, b)` | Gives each file a narrow range of values, which engines already skip by. No planner needed |
+| Wide tables: server metrics, sensors, transactions | Which rows are extreme in this column, whichever it is? | `r(runnerup(a, b, c, …), day)` | A few ranges for any of up to 64 columns: see [the runner-up curve](#the-runner-up-curve) |
 | Work to share out: meshes, map tiles, batch jobs | Equal parts, short borders | `sierpinski` or `h`, cut into equal runs | Parts are compact and in one piece |
-| Densities, flows, coverage | Count per cell, compare neighbours, zoom out | `gosper`, on projected metres | All six neighbours are equally far, and `index / 7^k` is the tile `k` levels up |
+| Densities, flows, coverage | Count per cell, compare neighbors, zoom out | `gosper`, on projected meters | All six neighbors are equally far, and `index / 7^k` is the tile `k` levels up |
 | Grids refined by three, as in some solvers | Walk or share out the cells | `p(x:3^k, y:3^k)` | No padding and no jumps |
 
-These are established uses. [GeoMesa](https://www.geomesa.org/documentation/latest/user/datastores/index_config.html)
+All but the runner-up curve are established uses. [GeoMesa](https://www.geomesa.org/documentation/latest/user/datastores/index_config.html)
 indexes points in space and time on Z-order curves, by default in week-long bins.
 [Microsoft Fabric](https://learn.microsoft.com/en-au/fabric/data-engineering/liquid-clustering)
 clusters tables on two or more columns along a Hilbert curve, and
@@ -272,14 +389,15 @@ along the Peano curve.
 5. **Straighten columns before indexing them.**
    - *Mostly small values* (amounts, sizes, counts): index the logarithm or
      the rank. A filter for 5% of sales by amount read every file when amounts
-     were indexed as they are, 28% as logarithms and 17% as ranks.
+     were indexed as they are, 28% as logarithms and 17% as ranks. For ranks,
+     give `Dimension::with_levels` the quantiles where cells should start.
    - *Two columns that rise together* (created, updated): give the planner a
      density hint (16.7 down to 1.9), or index the difference if that is what
      you ask about (54 down to 2.5).
    - *Cycles* (hour of week, compass bearing): index the position in the
      cycle. A query across the wrap, or across the date line, is two boxes for
      `plan_many`.
-6. **Index things with a size as boxes, not as centres.** Centres on `h(x, y)`
+6. **Index things with a size as boxes, not as centers.** Centers on `h(x, y)`
    did well while every box was small (1.7 for a small window), but with 1% of
    large ones they read 87 where `xz(x, y)` read 2.9. Give `xz` enough cells
    that one is smaller than a typical box; more cost nothing.
@@ -325,7 +443,7 @@ The effect on real queries is large:
 | One month of a sales table in 1,000 files | `z(customer:2^20, date:730)` | reads all of the files |
 | | `z(customer:2^20, date:2^20)` | reads 8.5% of them |
 
-More cells than values cost index bits and nothing else. To favour a column,
+More cells than values cost index bits and nothing else. To favor a column,
 give it more cells than the others; to put it strictly first, use row-major.
 
 ### What each curve is good for
@@ -334,12 +452,13 @@ give it more cells than the others; to put it strictly first, use row-major.
 |---|---|---|---|---|
 | Row-major | Records that share the first columns form one run | exact matches, time bins | 15.0 / 14.7 | 5.09 |
 | Z-order | About four times quicker to compute than Hilbert; any cell counts, no padding; the index never falls as a coordinate rises | uneven columns, fast loading, stores that take a single range | 2.0 / 1.2 | 1.42, often in two parts |
-| Hilbert | Always steps to a neighbour | map windows, file clustering, shards | 1.6 / 1.1 | 1.34 |
+| Hilbert | Always steps to a neighbor | map windows, file clustering, shards | 1.6 / 1.1 | 1.34 |
 | Peano | The same, in base 3 | grids refined by three | 1.7 / 1.1 | 1.35 |
 | Gosper | The same, over hexagons | densities, flows, coverage | 1.9 / 1.2 | 1.80 |
 | Hexagon digits | Hexagons without the turns | the same, when only the cells matter | 2.4 / 1.3 | 2.13, in parts |
 | Sierpinski | The same, over triangles; no dead space | meshes and shards | 1.8 / 1.2 | 1.23 |
 | Triangle digits | Equilateral triangles | triangular grids | 3.8 / 1.3 | 2.18, in parts |
+| Runner-up | Keeps each column's rarest values together | extreme values in wide tables | not for windows | |
 | Dragon, Twindragon | Squares in dragon-shaped tiles | teaching and research; nine tenths of the index is dead space | 2.4 / 1.3, 3.6 / 1.5 | 2.82, and 4.60 in parts |
 
 Reads are for square windows over uniform points. Borders are for 100 equal
@@ -356,8 +475,8 @@ area.
 - **For shards, use Sierpinski or Hilbert.** Their shards come in one piece. When
   the number of shards is a power of four, Hilbert and Z-order shards are both
   perfect squares.
-- **Hexagons do not save reads.** A disc touches only 1–3% fewer hexagons than
-  squares. Their point is that all six neighbours are equally far away, and that
+- **Hexagons do not save reads.** A circle touches only 1–3% fewer hexagons than
+  squares. Their point is that all six neighbors are equally far away, and that
   tiles nest exactly, where [H3's](https://h3geo.org/docs/highlights/indexing)
   only roughly contain their children.
 
@@ -368,15 +487,16 @@ area.
 - **Every query matches all its columns exactly**, or sorts by one. An ordinary
   composite key does that.
 - **More than four columns matter.** Index the two or three that narrow
-  queries most, and filter by the rest.
-- **You want nearest neighbours among embeddings.** Use a vector index.
+  queries most, and filter by the rest. The exception is asking for extreme
+  values, which [the runner-up curve](#the-runner-up-curve) finds in any of 64.
+- **You want nearest neighbors among embeddings.** Use a vector index.
 - **The data is small.** A million records took about 17 ms to read in memory,
   and 0.7 ms through the index. Below some tens of thousands, just read them.
 - **You need cells of similar size all over the globe.** These curves are flat,
-  so cells in degrees narrow towards the poles. S2 and H3 work on the sphere.
+  so cells in degrees narrow toward the poles. S2 and H3 work on the sphere.
 
 <details>
-<summary>The measurements for events, files, boxes and trips</summary>
+<summary>The measurements for events, files, boxes, trips and extreme values</summary>
 
 Events in space and time: reads (seeks) with at most 256 ranges. "City" is 0.5°
 wide and "region" 10°.
@@ -411,7 +531,7 @@ with at most 64 ranges.
 |---|---|---|---|---|
 | `xz(x:2^16, y:2^16)` | 1.3 (64) | 1.4 (64) | 1.3 (64) | 2.9 (64) |
 | `xz(x:2^6, y:2^6)` | 2.2 (24) | 21.3 (15) | 2.2 (24) | 14.3 (15) |
-| centres on `h(x, y)`, queries grown to suit | 1.1 (64) | 1.7 (64) | 5.8 (63) | 86.5 (63) |
+| centers on `h(x, y)`, queries grown to suit | 1.1 (64) | 1.7 (64) | 5.8 (63) | 86.5 (63) |
 
 Trips of up to 3° and 8 hours, as boxes: reads (seeks) with at most 256 ranges.
 XZ-order files a box by its longest side, as a fraction of each column. A trip is
@@ -422,6 +542,55 @@ a bigger part of the map than of two years, so `xz(t, lon, lat)` blurs the time.
 | `xz(t, lon, lat)` | 6.1 (256) | 2.0 (256) | 2.2 (256) |
 | `r(day, xz(lon, lat))`, by start | 2.6 (256) | 1.3 (256) | 70.2 (200) |
 | `r(xz(lon, lat), t)`, by start | 1.7 (197) | 105 (156) | 1.4 (58) |
+
+The extreme values of any one of 16 independent columns, in a million rows: reads
+(seeks). Levels start at the top 1%, 0.1% and 0.01%.
+
+| Layout | top 1%, 4 ranges | 16 | 64 | top 0.1%, 4 ranges | 16 | 64 | top 0.01%, 4 ranges | 16 | 64 |
+|---|---|---|---|---|---|---|---|---|---|
+| `h` over 16 equal ranks | 85.9 (1) | 79.7 (4) | 73.4 (12) | 859 (1) | 797 (4) | 734 (12) | 8594 (1) | 7968 (4) | 7344 (12) |
+| `h` over the levels | 100 (1) | 100 (1) | 100 (1) | 688 (1) | 563 (4) | 438 (12) | 6880 (1) | 5632 (4) | 4385 (12) |
+| the same, given exact counts | 19.0 (2) | 3.4 (9) | 1.2 (58) | 6.9 (2) | 1.02 (12) | 1.00 (32) | 66.8 (2) | 1.3 (13) | 1.01 (39) |
+| `runnerup` | 1.9 (4) | 1.7 (8) | 1.7 (8) | 1.09 (4) | 1.07 (9) | 1.07 (10) | 1.01 (4) | 1.01 (4) | 1.01 (4) |
+| by the most extreme column, then its level |  | 14.8 (16) |  |  | 15.9 (16) |  |  | 16.0 (16) |  |
+
+The same, when the columns have a correlation of 0.5:
+
+| Layout | top 1%, 4 ranges | 16 | 64 | top 0.1%, 4 ranges | 16 | 64 | top 0.01%, 4 ranges | 16 | 64 |
+|---|---|---|---|---|---|---|---|---|---|
+| `h` over 16 equal ranks | 85.5 (1) | 79.5 (4) | 73.3 (12) | 855 (1) | 795 (4) | 733 (12) | 8552 (1) | 7946 (4) | 7335 (12) |
+| `h` over the levels | 100 (1) | 100 (1) | 100 (1) | 688 (1) | 563 (4) | 438 (12) | 6880 (1) | 5632 (4) | 4384 (12) |
+| the same, given exact counts | 17.0 (2) | 3.0 (8) | 2.0 (43) | 5.8 (2) | 1.6 (11) | 1.2 (39) | 56.9 (2) | 10.7 (11) | 6.1 (43) |
+| `runnerup` | 3.4 (4) | 3.0 (8) | 3.0 (8) | 2.9 (4) | 2.5 (9) | 2.5 (10) | 1.9 (4) | 1.9 (4) | 1.9 (4) |
+| by the most extreme column, then its level |  | 9.1 (16) |  |  | 12.1 (16) |  |  | 13.7 (16) |  |
+
+The top 0.1% by number of columns, in a quarter of a million rows:
+
+| Columns | `h` over the levels, given exact counts, 16 ranges | `runnerup`, 4 ranges | Index bits: `h` | `runnerup` |
+|---|---|---|---|---|
+| 4 | 1.00 (2) | 1.00 (3) | 8 | 6 |
+| 8 | 1.00 (7) | 1.01 (4) | 16 | 7 |
+| 16 | 1.01 (11) | 1.08 (4) | 32 | 8 |
+| 32 | 10.8 (8) | 1.5 (4) | 64 | 9 |
+| 64 | does not fit | 2.8 (4) | 128 | 10 |
+
+The top 0.1% of any one of 16 columns, within a period:
+
+| Layout | 1 week, 16 ranges | 64 ranges | 1 year, 16 ranges | 64 ranges |
+|---|---|---|---|---|
+| `r(day)` | 1000 (1) | 1000 (1) | 1000 (1) | 1000 (1) |
+| `r(day, runnerup)` | 3.4 (16) | 1.08 (51) | 1000 (1) | 838 (64) |
+| `r(runnerup, day)` | 4.1 (16) | 1.08 (43) | 1.07 (9) | 1.07 (10) |
+
+Share of 1,000 files that hold a value in the top 1%, 0.1% or 0.01% of the column
+asked about, and so cannot be skipped by its maximum:
+
+| Sorted by | top 1% | top 0.1% | top 0.01% |
+|---|---|---|---|
+| arrival | 100.0% | 63.2% | 9.5% |
+| `h` over 16 equal ranks | 71.3% | 50.9% | 9.2% |
+| `h` over the levels | 3.4% | 0.6% | 0.2% |
+| `runnerup` | 2.1% | 0.4% | 0.3% |
 
 </details>
 
@@ -457,7 +626,7 @@ query; orange cells are read only to stay within the limit:
 `plan` returns ranges plus `PlanStats` (splits, values scanned, matched,
 waste, expected records). `plan_many` and `ranges_many` plan the union of
 several boxes. `compose::QueryProfile`, `estimate` and `suggest_precision`
-analyse a layout before any data is written.
+analyze a layout before any data is written, unless it holds a `runnerup`.
 
 ### Which settings when
 
@@ -478,8 +647,9 @@ Two traps:
   record, no gap looks cheap enough to bridge, and plans cost up to 68 times as
   much. If you only know how many records there are,
   `Histogram::new(curve.size(), &[count])` puts prices in records. That came
-  within a third of the best fixed limit.
-- **Few ranges are marked `contained` by default.** Neighbouring ranges are
+  within a third of the best fixed limit. It does not suit `runnerup`, which has
+  most of the records at one index value: give it a histogram that shows that.
+- **Few ranges are marked `contained` by default.** Neighboring ranges are
   merged to stay within the limit, and one that needs a filter spoils the rest.
   Set a filter price if you rely on the flag.
 
@@ -490,7 +660,9 @@ in Rust only.
 
 `Containment::UserSpace` (the default) marks a range contained only when
 every record that can be stored in it lies inside the user-space query. Edge
-cells, which hold clamped and out-of-bounds values, are never certified.
+cells also hold clamped and out-of-bounds values, so they are certified only when
+the query takes those in: an upper bound of `f64::INFINITY` admits a column's last
+cell, and a column left open at both ends admits all of its cells.
 Under this setting a caller can safely skip filtering contained ranges.
 
 `Containment::Ordinal` matches SFCurve: a range is contained when every cell
@@ -503,16 +675,20 @@ The `ffi` crate (`sfcurve-ffi`) builds a shared library with a C ABI and JNI
 entry points. Bindings describe curves with a small spec language:
 
 ```
-curve := ("z" | "h" | "r" | "p") "(" item ("," item)* ")"
-item  := curve | "xz(" dim ("," dim)* ")" | tiling | dim
-tiling := ("hexagon" | "gosper" | "twindragon" | "dragon" | "triangle" | "sierpinski")
-          "(" levels "," dim "," dim ")"
-dim   := name ":" min ":" max ":" cells      cells := int | int "^" int
+curve    := ("z" | "h" | "r" | "p") "(" item ("," item)* ")"
+item     := curve | "xz(" dim ("," dim)* ")" | tiling | extremes | dim
+tiling   := ("hexagon" | "gosper" | "twindragon" | "dragon" | "triangle" | "sierpinski")
+            "(" levels "," dim "," dim ")"
+extremes := "runnerup(" dim ("," dim)* ")"
+dim      := name ":" min ":" max ":" cells | name ":[" threshold ("," threshold)* "]"
+cells    := int | int "^" int
 ```
 
 For example, `r(hour:0:168:168, h(lon:-180:180:2^18, lat:-90:90:2^18))`, or
-`r(w:0:4:4, xz(x:0:16:16, y:0:16:16))` for an extent. A tiling can also be a
-whole spec: `gosper(5, x:0:1:2^20, y:0:1:2^20)`.
+`r(w:0:4:4, xz(x:0:16:16, y:0:16:16))` for an extent. Thresholds cut a column into
+levels, as in `r(runnerup(cpu:[70,90,99], errors:[10,100]), day:0:365:365)`. A
+tiling or a `runnerup` can also be a whole spec, as in
+`gosper(5, x:0:1:2^20, y:0:1:2^20)`. Query bounds may be infinite.
 
 Build the library with:
 
@@ -609,6 +785,7 @@ the bindings on JDK 11, 17 and 21.
 src/            core crate: curves, dimensions, index trees, planner engine
 src/compose/    composition, diagnostics, the composed planner, analysis
 src/tile.rs     hexagon, dragon and triangle curves
+src/runnerup.rs the runner-up curve
 src/geo.rs      SFCurve-style 2-D API
 ffi/            C ABI, JNI and the spec parser (the only unsafe code)
 bindings/       Python and Java packages and their tests

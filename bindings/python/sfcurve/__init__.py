@@ -209,7 +209,7 @@ class Curve:
     def ranges(self, query, predicate: int = INTERSECTS, max_ranges: Optional[int] = 1024,
                containment: int = USER_SPACE) -> List[IndexRange]:
         """Ranges covering every record matching one box or any of several.
-        ``max_ranges=None`` plans without a cap."""
+        Bounds may be infinite. ``max_ranges=None`` plans without a cap."""
         lo, hi, boxes = self._flat(query)
         ptr, count = _U(), ctypes.c_size_t()
         _check(_lib.sfc_curve_plan(self._live(), lo, hi, self._n, boxes, predicate,

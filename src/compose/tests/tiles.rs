@@ -251,7 +251,7 @@ fn ordinal_containment_certifies_the_whole_space() {
 }
 
 #[test]
-fn neighbours_on_a_tiling_stay_close_on_the_index() {
+fn neighbors_on_a_tiling_stay_close_on_the_index() {
     // Continuous orders keep the mean index gap between adjacent grid points
     // within that of a row-major grid of the same size.
     for system in TileSystem::ALL {

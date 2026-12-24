@@ -113,11 +113,11 @@ def draw_system(system, levels, block, title, width, out):
     right.add_collection(LineCollection([e for b in borders for e in b], colors="white", linewidths=2, zorder=2))
     for t in range(tiles):
         mine = cells[t * block:(t + 1) * block]
-        centres = [middle(c) for c in mine]
-        cx, cy = middle(centres)
+        centers = [middle(c) for c in mine]
+        cx, cy = middle(centers)
         # Label the cell deepest inside the tile, nearest its middle on ties.
         rim = [middle(e) for e in borders[t]]
-        at = max(centres, key=lambda p: (round(min((p[0] - x) ** 2 + (p[1] - y) ** 2 for x, y in rim), 6),
+        at = max(centers, key=lambda p: (round(min((p[0] - x) ** 2 + (p[1] - y) ** 2 for x, y in rim), 6),
                                          -(p[0] - cx) ** 2 - (p[1] - cy) ** 2))
         right.text(*at, str(t), color="white", fontsize=12, ha="center", va="center", zorder=5, weight="bold")
     domain(right, width)
@@ -146,12 +146,12 @@ def draw_queries(out, budget=12):
                     pass
             cells = {i: curve.outlines(i)[0] for i in live}
         kind = {}
-        for ranges, colour in [(plan, EXTRA), (exact, NEEDED)]:
-            kind.update((i, colour) for r in ranges for i in range(r.lower, r.upper + 1) if i in cells)
+        for ranges, color in [(plan, EXTRA), (exact, NEEDED)]:
+            kind.update((i, color) for r in ranges for i in range(r.lower, r.upper + 1) if i in cells)
         extra = sum(c == EXTRA for c in kind.values())
-        colours = [kind.get(i, "#f4f4f4") for i in live]
+        colors = [kind.get(i, "#f4f4f4") for i in live]
         shown = list(cells.values())
-        ax.add_collection(PolyCollection(shown, facecolors=colours, edgecolors="white", linewidths=0.35))
+        ax.add_collection(PolyCollection(shown, facecolors=colors, edgecolors="white", linewidths=0.35))
         ax.add_patch(Rectangle((box[0][0], box[1][0]), box[0][1] - box[0][0], box[1][1] - box[1][0],
                                fill=False, ec=TEXT, lw=1.8, zorder=4))
         bare(ax, shown)
@@ -162,7 +162,7 @@ def draw_queries(out, budget=12):
                         Patch(facecolor="none", edgecolor=TEXT, lw=1.8, label="query")],
                loc="lower center", ncol=3, frameon=False, labelcolor=TEXT)
     heading(fig, f"One box query on every tile system, at most {budget} ranges",
-            "Blue cells must be read. Orange cells are read to stay within the range limit. Grey cells are not read.")
+            "Blue cells must be read. Orange cells are read to stay within the range limit. Gray cells are not read.")
     fig.savefig(os.path.join(out, "tiles_query_plans.png"), facecolor="white")
     plt.close(fig)
 
@@ -189,11 +189,11 @@ def draw_shards(out, shards=10):
             cells = [curve.outlines(i) for i in range(curve.size)]
             if cells[0]:
                 cells = [c[0] for c in cells]
-            else:  # a curve over boxes: draw each cell from its centre
+            else:  # a curve over boxes: draw each cell from its center
                 half = 0.5 / 32
-                centres = [curve.invert(i) for i in range(curve.size)]
+                centers = [curve.invert(i) for i in range(curve.size)]
                 cells = [[(x + a * half, y + b * half) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-                         for x, y in centres]
+                         for x, y in centers]
         shard = [i * shards // len(cells) for i in range(len(cells))]
         owners = {}
         for i, cell in enumerate(cells):
@@ -225,9 +225,9 @@ def draw_shards(out, shards=10):
         ax.add_collection(PolyCollection(cells, facecolors=shade, edgecolors=shade, linewidths=0.4, zorder=1))
         ax.add_collection(LineCollection(border, colors="white", linewidths=2.2, zorder=2))
         for part in parts:
-            centres = [middle(cells[i]) for i in part]
+            centers = [middle(cells[i]) for i in part]
             rim = [middle(s) for i in part for s in sides(cells[i]) if s in set(border)]
-            at = max(centres, key=lambda p: min((p[0] - x) ** 2 + (p[1] - y) ** 2 for x, y in rim))
+            at = max(centers, key=lambda p: min((p[0] - x) ** 2 + (p[1] - y) ** 2 for x, y in rim))
             ax.text(*at, str(shard[part[0]]), color="white", fontsize=11, ha="center", va="center", weight="bold", zorder=3)
         bare(ax, cells)
         square = 4 * (1 / shards) ** 0.5 * shards

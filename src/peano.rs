@@ -3,7 +3,7 @@
 //! Index digits are trits, taken most significant first and assigned to the
 //! dimensions in turn. A digit is reflected (`t -> 2 - t`) when the earlier
 //! digits of the other dimensions sum to an odd number, which makes the
-//! curve continuous: consecutive indices are neighbouring cells.
+//! curve continuous: consecutive indices are neighboring cells.
 
 use crate::curve::{Curve, CurveFamily, OrdinalBox};
 use crate::engine;

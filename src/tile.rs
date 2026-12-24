@@ -39,8 +39,8 @@ use crate::tree::Node;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum TileSystem {
-    /// Hexagons in digit order: each tile is a centre and its six
-    /// neighbours, as in generalized balanced ternary. 7 subtiles per level.
+    /// Hexagons in digit order: each tile is a center and its six
+    /// neighbors, as in generalized balanced ternary. 7 subtiles per level.
     Hexagon,
     /// Hexagons along the Gosper curve (flowsnake). 7 subtiles per level.
     Gosper,
@@ -50,7 +50,7 @@ pub enum TileSystem {
     /// Squares along two Heighway dragon curves joined end to end, which
     /// together fill a twindragon. 2 subtiles per level.
     Dragon,
-    /// Equilateral triangles in digit order: three corners, then the centre.
+    /// Equilateral triangles in digit order: three corners, then the center.
     /// 4 subtiles per level.
     Triangle,
     /// Right isosceles triangles along the Sierpiński curve, by repeated
@@ -302,7 +302,7 @@ impl Rules {
     /// Orientations 0 and 1 are triangles pointing up and down, placed by
     /// their bottom left or top right corner. Each splits into two pairs of
     /// subtiles, orientations 2 to 5: two corners, then a corner and the
-    /// centre.
+    /// center.
     fn triangles(depth: u32) -> Self {
         let apex = SIXTHS[1];
         let flip = |(a, b): Complex| (-a, -b);
@@ -358,8 +358,8 @@ pub struct TileCurve {
     /// reaches from its position in direction `n`, in fixed point.
     support: Vec<Vec<Vec<i64>>>,
     grid: [u64; 2],
-    /// Centre and half-size of the rectangle the grid covers, in fixed point.
-    centre: [i64; 2],
+    /// Center and half-size of the rectangle the grid covers, in fixed point.
+    center: [i64; 2],
     half: [i64; 2],
 }
 
@@ -382,7 +382,7 @@ impl TileCurve {
         let rules = Rules::new(system, depth);
         let support = supports(&rules, depth);
         let mut curve =
-            Self { system, levels, depth, rules, support, grid: [nx, ny], centre: [0; 2], half: [0; 2] };
+            Self { system, levels, depth, rules, support, grid: [nx, ny], center: [0; 2], half: [0; 2] };
         curve.fit();
         let needed = curve.min_grid();
         for (axis, (&n, need)) in curve.grid.iter().zip(needed).enumerate() {
@@ -449,7 +449,7 @@ impl TileCurve {
         unreachable!("the grid's rectangle lies inside the root tile")
     }
 
-    /// A grid point in the cell at `index`, near the centre of the part of it
+    /// A grid point in the cell at `index`, near the center of the part of it
     /// that the grid covers. `None` if the cell is dead.
     pub fn point(&self, index: u64) -> Result<Option<[u64; 2]>> {
         let leaf = self.leaf(index)?;
@@ -464,7 +464,7 @@ impl TileCurve {
             return Ok(Some(guess));
         }
         // Slivers cut off by the rectangle can miss the grid point nearest
-        // their centre; look at a spread of others.
+        // their center; look at a spread of others.
         const STEPS: u64 = 16;
         let spread = |(a, b): (u64, u64), i: u64| a + ((u128::from(b - a) * u128::from(i)) / u128::from(STEPS)) as u64;
         for i in 0..=STEPS {
@@ -645,7 +645,7 @@ impl TileCurve {
     }
 
     fn rectangle(&self) -> PlaneBox {
-        std::array::from_fn(|k| (self.centre[k] - self.half[k], self.centre[k] + self.half[k]))
+        std::array::from_fn(|k| (self.center[k] - self.half[k], self.center[k] + self.half[k]))
     }
 
     fn leaf_corners(&self, leaf: Node) -> Vec<(f64, f64)> {
@@ -658,13 +658,13 @@ impl TileCurve {
     /// cell, rounded down.
     fn place(&self, axis: usize, i: u64) -> i64 {
         let along = (2 * i128::from(i) + 1) * i128::from(self.half[axis]) / i128::from(self.grid[axis]);
-        self.centre[axis] - self.half[axis] + along as i64
+        self.center[axis] - self.half[axis] + along as i64
     }
 
     /// How many grid ordinals sit below coordinate `x`: the inverse of
     /// [`place`](Self::place).
     fn below(&self, axis: usize, x: i64) -> u64 {
-        let along = i128::from(x) - i128::from(self.centre[axis] - self.half[axis]);
+        let along = i128::from(x) - i128::from(self.center[axis] - self.half[axis]);
         let (n, half) = (i128::from(self.grid[axis]), i128::from(self.half[axis]));
         // place(i) >= x  <=>  2i + 1 >= along * n / half
         let twice = -(-along * n).div_euclid(half);
@@ -686,7 +686,7 @@ impl TileCurve {
     }
 
     fn fraction(&self, axis: usize, x: f64) -> f64 {
-        (x - (self.centre[axis] - self.half[axis]) as f64) / (2.0 * self.half[axis] as f64)
+        (x - (self.center[axis] - self.half[axis]) as f64) / (2.0 * self.half[axis] as f64)
     }
 
     fn nearest(&self, axis: usize, x: f64) -> u64 {
@@ -712,7 +712,7 @@ impl TileCurve {
 
     fn fit(&mut self) {
         let hull = self.hull(&self.root());
-        self.centre = hull.map(|(a, b)| a + (b - a) / 2);
+        self.center = hull.map(|(a, b)| a + (b - a) / 2);
         let reach = hull.map(|(a, b)| (b - a) / 2);
         match self.system {
             // The root tile is the square.
@@ -721,7 +721,7 @@ impl TileCurve {
             // height, resting on the base.
             TileSystem::Triangle => {
                 self.half = [reach[0] / 2, reach[1] / 2];
-                self.centre[1] = hull[1].0 + self.half[1];
+                self.center[1] = hull[1].0 + self.half[1];
             }
             _ => {
                 // Copies of the root tile fill the plane on a lattice, so a
@@ -735,7 +735,7 @@ impl TileCurve {
                 let clear = |c: [i64; 2], s: i64, finest: u32| {
                     let half = aspect(s);
                     let rect: PlaneBox = std::array::from_fn(|k| (c[k] - half[k], c[k] + half[k]));
-                    (0..2).all(|k| hull[k].0 <= rect[k].0 && rect[k].1 <= hull[k].1) && !self.meets_neighbour(&rect, finest)
+                    (0..2).all(|k| hull[k].0 <= rect[k].0 && rect[k].1 <= hull[k].1) && !self.meets_neighbor(&rect, finest)
                 };
                 let grow = |c: [i64; 2], from: i64, finest: u32| {
                     let (mut good, mut bad) = (from, reach[0] + 1);
@@ -749,14 +749,14 @@ impl TileCurve {
                     }
                     good
                 };
-                // Try centres on a grid at low precision, growing the square
+                // Try centers on a grid at low precision, growing the square
                 // only where it already beats the best; then size it finely.
                 let (coarse, fine) = if self.rules.ring == Ring::Gauss { (10, 16) } else { (4, 6) };
-                let mut best = (grow(self.centre, 0, coarse), self.centre);
+                let mut best = (grow(self.center, 0, coarse), self.center);
                 const STEPS: i64 = 24;
                 for i in -STEPS..=STEPS {
                     for j in -STEPS..=STEPS {
-                        let c = [self.centre[0] + reach[0] / STEPS * i, self.centre[1] + reach[1] / STEPS * j];
+                        let c = [self.center[0] + reach[0] / STEPS * i, self.center[1] + reach[1] / STEPS * j];
                         let better = best.0 + best.0 / 64 + 1;
                         if clear(c, better, coarse) {
                             best = (grow(c, better, coarse), c);
@@ -764,7 +764,7 @@ impl TileCurve {
                     }
                 }
                 let half = aspect(grow(best.1, 0, fine));
-                (self.centre, self.half) = (best.1, half);
+                (self.center, self.half) = (best.1, half);
             }
         }
     }
@@ -772,7 +772,7 @@ impl TileCurve {
     /// Whether the interior of a rectangle may meet a copy of the root tile
     /// other than the root itself. Tiles still undecided `finest` levels
     /// below the root count as meeting it.
-    fn meets_neighbour(&self, rect: &PlaneBox, finest: u32) -> bool {
+    fn meets_neighbor(&self, rect: &PlaneBox, finest: u32) -> bool {
         let step = self.rules.scale[(self.depth - u32::from(self.system == TileSystem::Dragon)) as usize];
         let floor = self.depth.saturating_sub(finest);
         let mut stack: Vec<Node> = Vec::new();
@@ -955,7 +955,7 @@ mod tests {
             let n = c.size() as u64;
             let cells: HashSet<_> = (0..n).map(|i| corner_set(&c, i)).collect();
             assert_eq!(cells.len() as u64, n, "{} {}", c.system, c.levels);
-            // Distinct cells of one lattice do not overlap: no cell's centre
+            // Distinct cells of one lattice do not overlap: no cell's center
             // is inside another.
             for i in 0..n.min(300) {
                 let m = centroid(&c.leaf_corners(c.leaf(i).unwrap()));

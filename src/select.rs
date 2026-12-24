@@ -6,7 +6,7 @@
 //! until the cap holds. With a filter price γ, bridging also costs the
 //! filtering of every record in the merged range, contained parts included,
 //! so the rule becomes a dynamic program over runs of at most
-//! [`WINDOW`] neighbouring ranges, with the cap enforced by a Lagrangian
+//! [`WINDOW`] neighboring ranges, with the cap enforced by a Lagrangian
 //! price per range.
 
 use crate::density::{Density, Uniform};
