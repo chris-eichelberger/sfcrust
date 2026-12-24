@@ -433,20 +433,18 @@ impl TileCurve {
             let x = self.place(k, point[k]);
             (x, x)
         });
-        let mut stack = vec![self.root()];
-        let mut kids = Vec::new();
-        while let Some(node) = stack.pop() {
-            if !self.meets(&node, &at, false) {
-                continue;
-            }
-            if level(&node) == 0 {
-                return Ok(node.lo);
-            }
-            kids.clear();
-            self.children(&node, &mut kids);
-            stack.extend(kids.iter().rev());
+        Ok(self.first(self.root(), &at).expect("the grid's rectangle lies inside the root tile"))
+    }
+
+    /// The first cell under `node` whose tile meets a box.
+    fn first(&self, node: Node, b: &PlaneBox) -> Option<u64> {
+        if !self.meets(&node, b, false) {
+            return None;
         }
-        unreachable!("the grid's rectangle lies inside the root tile")
+        if level(&node) == 0 {
+            return Some(node.lo);
+        }
+        self.subtiles(&node).find_map(|k| self.first(k, b))
     }
 
     /// A grid point in the cell at `index`, near the center of the part of it
@@ -454,7 +452,7 @@ impl TileCurve {
     pub fn point(&self, index: u64) -> Result<Option<[u64; 2]>> {
         let leaf = self.leaf(index)?;
         let Some(cells) = self.ordinals(&leaf) else { return Ok(None) };
-        let clipped = clip(&self.leaf_corners(leaf), &self.rectangle());
+        let clipped = clip(self.leaf_corners(leaf), &self.rectangle());
         if polygon_area(&clipped) <= 0.0 {
             return Ok(None);
         }
@@ -490,11 +488,7 @@ impl TileCurve {
     /// outside it.
     pub fn outline(&self, index: u64) -> Result<Vec<(f64, f64)>> {
         let leaf = self.leaf(index)?;
-        Ok(self
-            .leaf_corners(leaf)
-            .into_iter()
-            .map(|(x, y)| (self.fraction(0, x), self.fraction(1, y)))
-            .collect())
+        Ok(self.leaf_corners(leaf).iter().map(|&(x, y)| (self.fraction(0, x), self.fraction(1, y))).collect())
     }
 
     /// Plans a window of grid ordinals.
@@ -536,19 +530,23 @@ impl TileCurve {
 
     /// The subtiles of `node`, in index order.
     pub(crate) fn children(&self, node: &Node, out: &mut Vec<Node>) {
-        let m = level(node);
-        if m == 0 {
-            return;
+        if level(node) > 0 {
+            out.extend(self.subtiles(node));
         }
+    }
+
+    /// The subtiles of a node above level 0, in index order.
+    fn subtiles<'a>(&'a self, node: &Node) -> impl Iterator<Item = Node> + 'a {
+        let m = level(node);
         let kids = &self.rules.children[orientation(node)];
         let (a, b) = position(node);
         let scale = self.rules.scale[m as usize - 1];
-        let part = node.len() / kids.len() as u128;
-        for (k, &(digit, o)) in kids.iter().enumerate() {
+        let (first, part) = (u128::from(node.lo), node.len() / kids.len() as u128);
+        kids.iter().enumerate().map(move |(k, &(digit, o))| {
             let (da, db) = self.rules.ring.mul(scale, digit);
-            let lo = u128::from(node.lo) + k as u128 * part;
-            out.push(Node { lo: lo as u64, hi: (lo + part - 1) as u64, state: state(m - 1, o, (a + da, b + db)) });
-        }
+            let lo = first + k as u128 * part;
+            Node { lo: lo as u64, hi: (lo + part - 1) as u64, state: state(m - 1, o, (a + da, b + db)) }
+        })
     }
 
     fn leaf(&self, index: u64) -> Result<Node> {
@@ -556,11 +554,8 @@ impl TileCurve {
             return Err(SfcError::IndexOutOfRange { index, max: (self.size() - 1) as u64 });
         }
         let mut node = self.root();
-        let mut kids = Vec::new();
         while level(&node) > 0 {
-            kids.clear();
-            self.children(&node, &mut kids);
-            node = *kids.iter().find(|k| k.hi >= index).expect("children cover their parent");
+            node = self.subtiles(&node).find(|k| k.hi >= index).expect("children cover their parent");
         }
         Ok(node)
     }
@@ -648,7 +643,7 @@ impl TileCurve {
         std::array::from_fn(|k| (self.center[k] - self.half[k], self.center[k] + self.half[k]))
     }
 
-    fn leaf_corners(&self, leaf: Node) -> Vec<(f64, f64)> {
+    fn leaf_corners(&self, leaf: Node) -> Polygon {
         let (x, y) = self.anchor(&leaf);
         let corners = &self.rules.corners[orientation(&leaf)];
         corners.iter().map(|&(cx, cy)| ((x + cx * FINE) as f64, (y + cy * FINE) as f64)).collect()
@@ -845,6 +840,37 @@ fn supports(rules: &Rules, depth: u32) -> Vec<Vec<Vec<i64>>> {
     out
 }
 
+/// A cell, or the part of one inside a box. Hexagons have the most corners,
+/// and each side of the box adds at most one.
+#[derive(Clone, Copy, Default)]
+struct Polygon {
+    corners: [(f64, f64); 6 + 4],
+    count: usize,
+}
+
+impl Polygon {
+    fn push(&mut self, corner: (f64, f64)) {
+        self.corners[self.count] = corner;
+        self.count += 1;
+    }
+}
+
+impl FromIterator<(f64, f64)> for Polygon {
+    fn from_iter<I: IntoIterator<Item = (f64, f64)>>(corners: I) -> Self {
+        let mut out = Self::default();
+        corners.into_iter().for_each(|c| out.push(c));
+        out
+    }
+}
+
+impl std::ops::Deref for Polygon {
+    type Target = [(f64, f64)];
+
+    fn deref(&self) -> &Self::Target {
+        &self.corners[..self.count]
+    }
+}
+
 /// Twice-signed area and first moments of a polygon, about its first corner.
 fn moments(p: &[(f64, f64)]) -> (f64, f64, f64) {
     let Some(&(ox, oy)) = p.first() else { return (0.0, 0.0, 0.0) };
@@ -866,11 +892,11 @@ fn centroid(p: &[(f64, f64)]) -> [f64; 2] {
 }
 
 /// The part of a convex polygon inside a box.
-fn clip(p: &[(f64, f64)], b: &PlaneBox) -> Vec<(f64, f64)> {
+fn clip(p: Polygon, b: &PlaneBox) -> Polygon {
     let edges = [(0, 1.0, b[0].0), (0, -1.0, b[0].1), (1, 1.0, b[1].0), (1, -1.0, b[1].1)];
-    edges.iter().fold(p.to_vec(), |p, &(axis, sign, at)| {
+    edges.iter().fold(p, |p, &(axis, sign, at)| {
         let depth = |q: (f64, f64)| sign * (if axis == 0 { q.0 } else { q.1 } - at as f64);
-        let mut out = Vec::with_capacity(p.len() + 1);
+        let mut out = Polygon::default();
         for (i, &q) in p.iter().enumerate() {
             let next = p[(i + 1) % p.len()];
             let (d, e) = (depth(q), depth(next));
@@ -1011,9 +1037,14 @@ mod tests {
         for c in small() {
             let at = grid_index(&c);
             let used: HashSet<u64> = at.values().copied().collect();
+            let leaves: Vec<Node> = (0..c.size() as u64).map(|i| c.leaf(i).unwrap()).collect();
             for (p, &i) in &at {
                 let held = c.bounds(i).unwrap().expect("a used cell is live");
                 assert!((0..2).all(|k| held[k].0 <= p[k] && p[k] <= held[k].1));
+                // On an edge, the first of the cells that share it.
+                let here = std::array::from_fn(|k| (c.place(k, p[k]), c.place(k, p[k])));
+                let first = leaves.iter().position(|leaf| c.meets(leaf, &here, false));
+                assert_eq!(first, Some(i as usize), "{} {} at {p:?}", c.system, c.levels);
             }
             for i in 0..c.size() as u64 {
                 match c.point(i).unwrap() {

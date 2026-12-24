@@ -688,8 +688,10 @@ impl ComposedCurve {
         if !matches!(self.kind, Kind::Combinator { schedule: Schedule::Concat, .. }) {
             return self.cover_from_root(0, index, ctx, 0).valid;
         }
+        let mut slots = vec![0; self.components.len()];
+        super::runs::invert(self, Schedule::Concat, index, &mut slots);
         let (mut leaf, mut before, mut at) = (0, 0, 1);
-        for (c, v) in self.components.iter().zip(super::runs::invert(self, Schedule::Concat, index)) {
+        for (c, v) in self.components.iter().zip(slots) {
             let valid = |a, b| c.oracle(a, b, ctx, leaf).valid;
             before = before * valid(0, u64::MAX) + at * v.checked_sub(1).map_or(0, |b| valid(0, b));
             at *= valid(v, v);

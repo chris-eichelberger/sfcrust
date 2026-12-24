@@ -159,18 +159,24 @@ impl RunnerUpCurve {
     /// The levels that rows at `index` can have, as one inclusive interval per
     /// column.
     pub fn bounds(&self, index: u64) -> Result<Vec<(u64, u64)>> {
-        Ok(self.region(self.standing(index)?))
+        Ok(self.region(self.standing(index)?).collect())
     }
 
     /// A row at `index`: the winner and one runner-up at their levels, and
     /// every other column at level 0.
     pub fn row(&self, index: u64) -> Result<Vec<u64>> {
-        let s = self.standing(index)?;
-        let mut row = vec![0; self.levels.len()];
-        row[s.winner] = s.level;
-        let second = (0..row.len()).find(|&j| self.can_be_second(s, j)).expect("every cell has a runner-up");
-        row[second] = s.runner_up_level;
-        Ok(row)
+        Ok(self.row_of(self.standing(index)?).collect())
+    }
+
+    /// The levels of [`row`](Self::row) for rows that stand as `s`.
+    pub(crate) fn row_of(&self, s: Standing) -> impl Iterator<Item = u64> {
+        let columns = 0..self.levels.len();
+        let second = columns.clone().find(|&j| self.can_be_second(s, j)).expect("every cell has a runner-up");
+        columns.map(move |j| match j {
+            _ if j == s.winner => s.level,
+            _ if j == second => s.runner_up_level,
+            _ => 0,
+        })
     }
 
     /// Plans a box of levels. Ranges cover every row whose levels can lie in
@@ -240,19 +246,17 @@ impl RunnerUpCurve {
     }
 
     /// The levels each column can have in rows that stand as `s`.
-    fn region(&self, s: Standing) -> Vec<(u64, u64)> {
-        let second = |j: &usize| self.can_be_second(s, *j);
+    pub(crate) fn region(&self, s: Standing) -> impl Iterator<Item = (u64, u64)> + '_ {
+        let second = move |j: &usize| self.can_be_second(s, *j);
         let alone = (0..self.levels.len()).filter(second).nth(1).is_none();
         let top = s.runner_up_level;
-        (0..self.levels.len())
-            .map(|j| match j {
-                _ if j == s.winner => (s.level, s.level),
-                _ if second(&j) => (if alone { top } else { 0 }, top),
-                // Short of the runner-up's level, for want of levels or by
-                // losing a tie to the winner.
-                _ => (0, (self.levels[j] - 1).min(top.saturating_sub(1))),
-            })
-            .collect()
+        (0..self.levels.len()).map(move |j| match j {
+            _ if j == s.winner => (s.level, s.level),
+            _ if second(&j) => (if alone { top } else { 0 }, top),
+            // Short of the runner-up's level, for want of levels or by
+            // losing a tie to the winner.
+            _ => (0, (self.levels[j] - 1).min(top.saturating_sub(1))),
+        })
     }
 
     /// Index ranges, exact and in order, of the rows whose levels can lie in
@@ -273,7 +277,7 @@ impl RunnerUpCurve {
             // depends on the winner's level only through a tie.
             let others = |level: u64| {
                 let s = Standing { winner, level, runner_up_level: tier };
-                let region = self.region(s);
+                let region: Vec<_> = self.region(s).collect();
                 let mut rest = (0..d).filter(|&j| j != winner);
                 let meet = rest.clone().all(|j| region[j].0 <= outer[j].1 && outer[j].0 <= region[j].1)
                     && rest.clone().any(|j| self.can_be_second(s, j) && outer[j].0 <= tier && tier <= outer[j].1);

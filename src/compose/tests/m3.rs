@@ -343,7 +343,7 @@ fn index_arithmetic_follows_the_tree() {
         let every = c.size() <= 3000;
         for k in 0..if every { c.size() as u64 } else { 1500 } {
             let h = if every { k } else { (u128::from(rng.next_u64()) % c.size()) as u64 };
-            let slots = c.invert_slots(h).unwrap();
+            let slots = super::slots_at(c, h);
             assert_eq!(slots, part::product_invert(c, h), "{c:?} at {h}");
             assert_eq!(c.index_slots(&slots).unwrap(), h, "{c:?} at {h}");
             checked += 1;

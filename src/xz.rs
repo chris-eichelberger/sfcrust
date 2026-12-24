@@ -136,23 +136,42 @@ impl XzCurve {
 
     /// The element at `index`: its level and its cell at that level.
     pub fn element(&self, index: u64) -> Result<(u32, Vec<u64>)> {
+        let (level, cell) = self.locate(index)?;
+        Ok((level, cell[..self.dims].to_vec()))
+    }
+
+    /// [`element`](Self::element), with a cell of more dimensions than needed.
+    fn locate(&self, index: u64) -> Result<(u32, [u64; Self::MAX_DIMS])> {
         if u128::from(index) >= self.size() {
             return Err(SfcError::IndexOutOfRange { index, max: (self.size() - 1) as u64 });
         }
         let mut rest = u128::from(index);
-        let mut cell = vec![0u64; self.dims];
+        let mut cell = [0; Self::MAX_DIMS];
         let mut level = 0;
         while rest > 0 {
             rest -= 1;
             let below = self.subtree[(self.resolution - level) as usize];
             let quadrant = (rest / below) as u64;
             rest %= below;
-            for (j, c) in cell.iter_mut().enumerate() {
+            for (j, c) in cell[..self.dims].iter_mut().enumerate() {
                 *c = (*c << 1) | ((quadrant >> (self.dims - 1 - j)) & 1);
             }
             level += 1;
         }
         Ok((level, cell))
+    }
+
+    /// The cells that an element of `level` spans in one dimension, enlarged.
+    fn enlarged(&self, level: u32, cell: u64) -> (u64, u64) {
+        let shift = self.resolution - level;
+        (cell << shift, ((u128::from(cell) + 2) << shift).min(u128::from(self.cells())) as u64 - 1)
+    }
+
+    /// The enlarged element at `index`, into `extent`.
+    pub(crate) fn enlarged_into(&self, index: u64, extent: &mut [(u64, u64)]) -> Result<()> {
+        let (level, cell) = self.locate(index)?;
+        extent.iter_mut().zip(cell).for_each(|(span, c)| *span = self.enlarged(level, c));
+        Ok(())
     }
 
     /// Where boxes stored at `index` can lie: their lower corners' cell and
@@ -164,12 +183,8 @@ impl XzCurve {
 
     fn region_of(&self, level: u32, cell: &[u64]) -> Region {
         let shift = self.resolution - level;
-        let last = self.cells() - 1;
         let anchor = cell.iter().map(|&c| (c << shift, ((c + 1) << shift) - 1)).collect();
-        let extent = cell
-            .iter()
-            .map(|&c| (c << shift, ((u128::from(c) + 2) << shift).min(u128::from(last) + 1) as u64 - 1))
-            .collect();
+        let extent = cell.iter().map(|&c| self.enlarged(level, c)).collect();
         Region::Bound { anchor, extent }
     }
 
@@ -553,6 +568,7 @@ mod tests {
                 for (j, &(lo, hi)) in b.iter().enumerate() {
                     assert!(anchor[j].0 <= lo && lo <= anchor[j].1, "{b:?} anchor");
                     assert!(extent[j].0 <= lo && hi <= extent[j].1, "{b:?} extent");
+                    assert!(extent[j].1 < c.cells(), "{b:?} reaches past the last cell");
                     assert_eq!(anchor[j].0 >> (g - level), cell[j]);
                 }
                 // Deepest: the next level's element cannot hold it.

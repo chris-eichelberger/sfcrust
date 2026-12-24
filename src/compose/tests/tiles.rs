@@ -209,7 +209,7 @@ fn aligned_trees_agree_with_bit_level_curves() {
         let c = ComposedCurve::z_order(vec![tiling(system, if system == TileSystem::Triangle { 2 } else { 4 }), dim("t", 16)]).unwrap();
         assert!(c.curve().is_some());
         for h in 0..c.size() as u64 {
-            let slots = c.invert_slots(h).unwrap();
+            let slots = super::slots_at(&c, h);
             assert_eq!(part::product_index(&c, &slots), h, "{system}");
         }
         let h = ComposedCurve::hilbert(vec![tiling(system, 4), dim("t", if system == TileSystem::Triangle { 256 } else { 16 })]).unwrap();

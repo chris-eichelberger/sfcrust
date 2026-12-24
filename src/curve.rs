@@ -95,6 +95,18 @@ pub trait Curve: fmt::Debug + Send + Sync {
     /// Maps an index back to its ordinal vector.
     fn invert(&self, index: u64) -> Result<Vec<u64>>;
 
+    /// Like [`invert`](Self::invert), but into `point`, which has one place
+    /// per dimension and may hold anything. Compositions decode through this.
+    /// It calls `invert` unless a curve overrides it, which saves a list per
+    /// index.
+    fn invert_into(&self, index: u64, point: &mut [u64]) -> Result<()> {
+        let ordinals = self.invert(index)?;
+        check_len(self.dims(), point.len())?;
+        check_len(point.len(), ordinals.len())?;
+        point.copy_from_slice(&ordinals);
+        Ok(())
+    }
+
     /// The curve's index tree, if it has one. Curves without a tree can still
     /// be composed, but only as opaque components.
     fn tree(&self) -> Option<&dyn IndexTree> {
@@ -249,6 +261,13 @@ pub(crate) fn check_point(precisions: &[u32], point: &[u64]) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn check_len(expected: usize, actual: usize) -> Result<()> {
+    if actual != expected {
+        return Err(SfcError::DimensionMismatch { expected, actual });
+    }
+    Ok(())
+}
+
 pub(crate) fn check_index(total_bits: u32, index: u64) -> Result<()> {
     let max = low_mask(total_bits);
     if index > max {
@@ -260,6 +279,7 @@ pub(crate) fn check_index(total_bits: u32, index: u64) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{CompactHilbertCurve, PeanoCurve, RowMajorCurve, ZCurve};
 
     #[test]
     fn precision_validation() {
@@ -267,6 +287,32 @@ mod tests {
         assert!(validate_precisions(&[3, 0]).is_err());
         assert!(validate_precisions(&[32, 33]).is_err());
         assert_eq!(validate_precisions(&[32, 32]).unwrap(), vec![32, 32]);
+    }
+
+    #[test]
+    fn curves_decode_into_used_lists() {
+        for shape in crate::testkit::SHAPES {
+            let curves: [Box<dyn Curve>; 4] = [
+                Box::new(ZCurve::new(shape).unwrap()),
+                Box::new(RowMajorCurve::new(shape).unwrap()),
+                Box::new(CompactHilbertCurve::new(shape).unwrap()),
+                Box::new(PeanoCurve::new(shape.len(), 2).unwrap()),
+            ];
+            for c in curves {
+                let (dims, size) = (c.dims(), c.size() as u64);
+                for h in 0..size {
+                    let mut point = vec![u64::MAX; dims];
+                    c.invert_into(h, &mut point).unwrap();
+                    assert_eq!(point, c.invert(h).unwrap(), "{c:?} at {h}");
+                }
+                let max = size - 1;
+                assert_eq!(c.invert_into(size, &mut vec![0; dims]), Err(SfcError::IndexOutOfRange { index: size, max }));
+                for actual in [dims - 1, dims + 1] {
+                    let wrong = SfcError::DimensionMismatch { expected: dims, actual };
+                    assert_eq!(c.invert_into(max, &mut vec![0; actual]), Err(wrong), "{c:?}");
+                }
+            }
+        }
     }
 
     #[test]

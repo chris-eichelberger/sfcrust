@@ -10,7 +10,7 @@
 //! the bounding hypercube.
 
 use crate::bits::{gray, gray_inverse, low_mask, rotl, rotr, shl, shr, trailing_set_bits};
-use crate::curve::{check_index, check_point, validate_precisions, Curve, CurveFamily, OrdinalBox};
+use crate::curve::{check_index, check_len, check_point, validate_precisions, Curve, CurveFamily, OrdinalBox};
 use crate::error::Result;
 use crate::planner::{self, Decompose, Node};
 use crate::range::{IndexRange, RangeComputeHints};
@@ -216,10 +216,17 @@ impl Curve for CompactHilbertCurve {
     }
 
     fn invert(&self, index: u64) -> Result<Vec<u64>> {
-        check_index(self.total, index)?;
-        let mut point = vec![0u64; self.precisions.len()];
-        self.decode(index, &mut point);
+        let mut point = vec![0; self.dims()];
+        self.invert_into(index, &mut point)?;
         Ok(point)
+    }
+
+    fn invert_into(&self, index: u64, point: &mut [u64]) -> Result<()> {
+        check_index(self.total, index)?;
+        check_len(self.dims(), point.len())?;
+        point.fill(0);
+        self.decode(index, point);
+        Ok(())
     }
 
     fn tree(&self) -> Option<&dyn IndexTree> {

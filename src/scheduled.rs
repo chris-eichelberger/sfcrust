@@ -51,13 +51,12 @@ impl BitSchedule {
         self.precisions.iter().map(|&m| (0, low_mask(m))).collect()
     }
 
-    pub(crate) fn invert(&self, index: u64) -> Vec<u64> {
+    pub(crate) fn invert(&self, index: u64, point: &mut [u64]) {
         let n = self.steps.len();
-        let mut point = vec![0; self.precisions.len()];
+        point.fill(0);
         for (k, &(j, b)) in self.steps.iter().enumerate() {
             point[j] |= ((index >> (n - 1 - k)) & 1) << b;
         }
-        point
     }
 }
 
@@ -113,8 +112,16 @@ macro_rules! impl_scheduled_curve {
             }
 
             fn invert(&self, index: u64) -> $crate::Result<Vec<u64>> {
+                let mut point = vec![0; self.dims()];
+                self.invert_into(index, &mut point)?;
+                Ok(point)
+            }
+
+            fn invert_into(&self, index: u64, point: &mut [u64]) -> $crate::Result<()> {
                 $crate::curve::check_index(self.total_bits(), index)?;
-                Ok(self.schedule.invert(index))
+                $crate::curve::check_len(self.dims(), point.len())?;
+                self.schedule.invert(index, point);
+                Ok(())
             }
 
             fn tree(&self) -> Option<&dyn $crate::tree::IndexTree> {

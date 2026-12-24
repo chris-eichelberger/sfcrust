@@ -5,7 +5,7 @@
 //! digits of the other dimensions sum to an odd number, which makes the
 //! curve continuous: consecutive indices are neighboring cells.
 
-use crate::curve::{Curve, CurveFamily, OrdinalBox};
+use crate::curve::{check_len, Curve, CurveFamily, OrdinalBox};
 use crate::engine;
 use crate::error::{Result, SfcError};
 use crate::range::{IndexRange, RangeComputeHints};
@@ -104,10 +104,17 @@ impl Curve for PeanoCurve {
     }
 
     fn invert(&self, index: u64) -> Result<Vec<u64>> {
+        let mut point = vec![0; self.dims];
+        self.invert_into(index, &mut point)?;
+        Ok(point)
+    }
+
+    fn invert_into(&self, index: u64, point: &mut [u64]) -> Result<()> {
         if u128::from(index) >= Curve::size(self) {
             return Err(SfcError::IndexOutOfRange { index, max: (Curve::size(self) - 1) as u64 });
         }
-        let mut point = vec![0u64; self.dims];
+        check_len(self.dims, point.len())?;
+        point.fill(0);
         let mut parity = 0u64;
         let mut scale = 3u64.pow(self.trits() - 1);
         for step in 0..self.trits() as usize {
@@ -118,7 +125,7 @@ impl Curve for PeanoCurve {
             parity ^= (t & 1) << d;
             scale = scale.max(3) / 3;
         }
-        Ok(point)
+        Ok(())
     }
 
     fn tree(&self) -> Option<&dyn IndexTree> {

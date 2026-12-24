@@ -53,6 +53,7 @@ mod range;
 mod rowmajor;
 pub mod runnerup;
 mod scheduled;
+mod scratch;
 mod select;
 pub mod tile;
 pub mod tree;

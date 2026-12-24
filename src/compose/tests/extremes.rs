@@ -198,7 +198,7 @@ fn budgets_go_around_the_ordinary_rows() {
 
 /// What an index value counts for: the product over its components.
 fn weight(c: &ComposedCurve, h: u64) -> f64 {
-    let slots = c.invert_slots(h).unwrap();
+    let slots = super::slots_at(c, h);
     let one = |(k, v): (&Component, u64)| match k {
         _ if u128::from(v) >= k.cardinality() => 0.0,
         Component::Extremes(e) => e.curve().expected(v, v) as f64,
