@@ -1,5 +1,7 @@
 # sfcurve
 
+[![Code mostly written by Claude](https://img.shields.io/badge/code_mostly_written_by-Claude-D97757?logo=claude&logoColor=white)](#who-wrote-this)
+
 Space-filling curves for multi-dimensional indexing, in Rust.
 
 `sfcurve` maps points (and boxes) in several dimensions to a single `u64`
@@ -32,6 +34,14 @@ Status: version 0.2.0. The API may change before 1.0.
 
 New to these curves? [Choosing a layout](#choosing-a-layout) matches common
 kinds of data and queries to curves that suit them.
+
+## Who wrote this
+
+Most of the code here, with its tests, was written by
+[Claude](https://claude.com), an AI assistant. A human sets the goals, guides
+the design and decides what goes in. Two earlier projects, written by people,
+shaped this one: the API follows LocationTech SFCurve, and the composition
+model draws on [sfcs](https://github.com/cne1x/sfcs).
 
 ## Curves
 
