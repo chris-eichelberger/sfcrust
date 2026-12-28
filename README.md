@@ -263,6 +263,9 @@ for r in sfc.to_ranges(-77.1, 38.8, -76.9, 39.0, None)? {
 
 `ZCurve2D` has the same interface.
 
+To work with data that SFCurve itself indexed, use the curves of the same names in
+`compat`. They give [SFCurve's index values](#relationship-to-sfcurve).
+
 ### Composed curves
 
 ```rust
@@ -698,7 +701,8 @@ The `ffi` crate (`sfcurve-ffi`) builds a shared library with a C ABI and JNI
 entry points. Bindings describe curves with a small spec language:
 
 ```
-curve    := ("z" | "h" | "r" | "p") "(" item ("," item)* ")"
+curve    := ("z" | "h" | "r" | "p") "(" item ("," item)* ")" | sfcurve
+sfcurve  := "sfcurve_z(" cells ")" | "sfcurve_h(" bits ")"
 item     := curve | "xz(" dim ("," dim)* ")" | tiling | extremes | dim
 tiling   := ("hexagon" | "gosper" | "twindragon" | "dragon" | "triangle" | "sierpinski")
             "(" levels "," dim "," dim ")"
@@ -711,7 +715,8 @@ For example, `r(hour:0:168:168, h(lon:-180:180:2^18, lat:-90:90:2^18))`, or
 `r(w:0:4:4, xz(x:0:16:16, y:0:16:16))` for an extent. Thresholds cut a column into
 levels, as in `r(runnerup(cpu:[70,90,99], errors:[10,100]), day:0:365:365)`. A
 tiling or a `runnerup` can also be a whole spec, as in
-`gosper(5, x:0:1:2^20, y:0:1:2^20)`. Query bounds may be infinite.
+`gosper(5, x:0:1:2^20, y:0:1:2^20)`. `sfcurve_z(65536)` and `sfcurve_h(16)` give
+[SFCurve's index values](#relationship-to-sfcurve) for `lon` and `lat`. Query bounds may be infinite.
 
 Build the library with:
 
@@ -771,14 +776,30 @@ available from `sfc_last_error()`.
 | `SpaceFillingCurve2D` | `geo::SpaceFillingCurve2D` |
 | `toIndex` / `toPoint` / `toRanges` | `to_index` / `to_point` / `to_ranges` |
 | `ZCurve2D`, `HilbertCurve2D` | `geo::ZCurve2D`, `geo::HilbertCurve2D` |
+| the same, with the same index values | `compat::ZCurve2D`, `compat::HilbertCurve2D` |
 | `IndexRange`, `CoveredRange`, `OverlappingRange` | `IndexRange` with a `contained` flag |
 | `RangeComputeHints` | `RangeComputeHints` |
 | `Z2`, `Z3` | `Z2`, `Z3` |
 
-The API has the same shape, but the longitude/latitude curves give index values
-that are **not** bit-identical to SFCurve's, so data indexed with one cannot be
-queried with the other. Only raw `Z2` and `Z3` values are the same. The default
+The API has the same shape, but the longitude/latitude curves in `geo` give index
+values that are **not** bit-identical to SFCurve's, so data indexed with one cannot
+be queried with the other. Raw `Z2` and `Z3` values are the same. The default
 containment semantics also differ (see [Containment](#containment)).
+
+For data that SFCurve indexed, or will read, use `compat`:
+
+```rust
+use sfcurve::compat::{HilbertCurve2D, ZCurve2D};
+
+let z = ZCurve2D::new(65_536)?;    // cells per dimension, as in SFCurve
+let h = HilbertCurve2D::new(16)?;  // bits per dimension
+```
+
+These give SFCurve's index for every longitude and latitude in bounds, and decode it
+to the same point. Two things differ on purpose: values out of bounds go to the
+nearest cell, where SFCurve fails or returns an index with no meaning, and ranges
+come from this crate's planner, so they never miss a record. For new data that
+SFCurve never touches, prefer `geo`.
 
 [Compared with SFCurve](docs/sfcurve-comparison.md) times both libraries and
 explains the differences. The code and raw results are in
@@ -822,6 +843,7 @@ src/compose/    composition, diagnostics, the composed planner, analysis
 src/tile.rs     hexagon, dragon and triangle curves
 src/runnerup.rs the runner-up curve
 src/geo.rs      SFCurve-style 2-D API
+src/compat.rs   the same curves with SFCurve's index values
 ffi/            C ABI, JNI and the spec parser (the only unsafe code)
 bindings/       Python and Java packages and their tests
 examples/       benchmarks, and the measurements in "Choosing a layout"

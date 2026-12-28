@@ -1,4 +1,7 @@
 //! The SFCurve-style 2-D longitude/latitude API.
+//!
+//! These curves have SFCurve's API, not its index values. For those, see
+//! [`compat`](crate::compat).
 
 use crate::compose::ComposedCurve;
 use crate::curve::check_index;
@@ -32,7 +35,7 @@ pub trait SpaceFillingCurve2D {
 /// Points go through this instead of the composed curve, which gives the same
 /// answers but builds lists of its parts for each one. Planning still uses the
 /// composed curve.
-trait Grid: Sized {
+pub(crate) trait Grid: Sized {
     /// A grid of `2^bits` by `2^bits` cells.
     fn with_bits(bits: u32) -> Result<Self>;
 
@@ -45,7 +48,7 @@ trait Grid: Sized {
 
 /// Z-order is the same at every resolution.
 #[derive(Debug)]
-struct ZGrid;
+pub(crate) struct ZGrid;
 
 impl Grid for ZGrid {
     fn with_bits(_: u32) -> Result<Self> {

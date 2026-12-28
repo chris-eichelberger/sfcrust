@@ -124,6 +124,16 @@ public final class CurveTest {
             long ordinary = c.index(0, 0, 0, 2);
             check(ranges.stream().noneMatch(r -> r.contains(ordinary)), "ordinary rows are not read");
         }
+        // Index values printed by SFCurve itself.
+        try (Curve z = new Curve("sfcurve_z(65536)"); Curve h = new Curve("sfcurve_h(16)")) {
+            check(z.index(-77.0365, 38.8977) == 817991095L, "SFCurve's Z-order index");
+            check(z.index(180, -90) == 12884901888L, "SFCurve's Z-order index at the corner");
+            check(h.index(-77.0365, 38.8977) == 1976972476L, "SFCurve's Hilbert index");
+            double[][] box = {{-77.1, -77}, {38.8, 38.9}};
+            check(z.ranges(box, 20).stream().anyMatch(r -> r.contains(817991095L)), "SFCurve's Z-order found");
+            check(h.ranges(box, 20).stream().anyMatch(r -> r.contains(1976972476L)), "SFCurve's Hilbert found");
+        }
+        throwsIllegalArgument(() -> new Curve("sfcurve_z(0)"), "cells per dimension");
         throwsIllegalArgument(() -> new Curve("runnerup(cpu:[99,90], errors:[10])"), "rising order");
         throwsIllegalArgument(() -> new Curve("q(x:0:1:4)"), "unknown curve family");
         try (Curve c = new Curve(small)) {

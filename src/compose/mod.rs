@@ -261,6 +261,14 @@ impl ComposedCurve {
         Self::new(CurveFamily::ZOrder, components)
     }
 
+    /// Composes components with a bit-level Z-order curve, each slot padded to
+    /// a power of two as for Hilbert. [`z_order`](Self::z_order) numbers the
+    /// cells without gaps instead.
+    pub(crate) fn padded_z_order(components: Vec<Component>) -> Result<Self> {
+        let bits: Vec<u32> = components.iter().map(Component::resolution_bits).collect();
+        Self::finish(Self::transform(CurveFamily::ZOrder.build(&bits)?, &components), components)
+    }
+
     /// Composes components with a compact Hilbert curve.
     pub fn hilbert(components: Vec<Component>) -> Result<Self> {
         Self::new(CurveFamily::CompactHilbert, components)
@@ -760,6 +768,15 @@ impl fmt::Debug for ComposedCurve {
 /// Full padded region of a transform's slots.
 pub(crate) fn padded_region(curve: &dyn Curve) -> Vec<(u64, u64)> {
     curve.cardinalities().iter().map(|&c| (0, (c - 1) as u64)).collect()
+}
+
+/// An error if one of a component's dimensions is from a [`compat`](crate::compat)
+/// curve: its ordinals may fall as values rise.
+fn refuse_sfcurve(dims: &[Dimension], what: &str) -> Result<()> {
+    match dims.iter().find(|d| d.is_sfcurve()) {
+        Some(d) => Err(SfcError::Composition(format!("{what} cannot take '{}' from an SFCurve-compatible curve", d.name()))),
+        None => Ok(()),
+    }
 }
 
 /// The radix in which a built-in family's tree splits each slot.

@@ -1,8 +1,9 @@
 //! The composition spec language, shared by every binding.
 //!
 //! ```text
-//! curve    := family "(" item ("," item)* ")"
+//! curve    := family "(" item ("," item)* ")" | sfcurve
 //! family   := "z" | "h" | "r" | "p"          Z-order, compact Hilbert, row-major, Peano
+//! sfcurve  := "sfcurve_z" "(" cells ")" | "sfcurve_h" "(" bits ")"
 //! item     := curve | extent | tiling | extremes | dim
 //! extent   := "xz" "(" dim ("," dim)* ")"    boxes over the dims, in XZ order
 //! tiling   := system "(" levels "," dim "," dim ")"
@@ -21,9 +22,14 @@
 //! gives the thresholds where its levels start, in place of equal cells, as in
 //! `r(day:0:365:365, runnerup(cpu:[90,99], errors:[10,100,1000]))`.
 //!
+//! `sfcurve_z(65536)` and `sfcurve_h(16)` are LocationTech SFCurve's
+//! `ZCurve2D(65536)` and `HilbertCurve2D(16)`, with the same index values. Each
+//! has two dimensions, `lon` and `lat`, in degrees.
+//!
 //! A tiling or extremes may also stand alone as the whole spec, as in
 //! `gosper(5, x:0:1:2^20, y:0:1:2^20)`.
 
+use sfcurve::compat;
 use sfcurve::compose::{Component, ComposedCurve, Extent, Extremes, Tiling};
 use sfcurve::{Dimension, TileSystem};
 
@@ -205,15 +211,32 @@ impl Parser<'_> {
         }
     }
 
+    /// A curve with SFCurve's index values, from its resolution.
+    fn sfcurve(&mut self, name: &str) -> Result<ComposedCurve, String> {
+        self.expect(b'(')?;
+        let resolution = self.cells()?;
+        self.expect(b')')?;
+        // Both curves refuse resolutions far below this.
+        let resolution = u32::try_from(resolution).unwrap_or(u32::MAX);
+        let curve = match name {
+            "sfcurve_z" => compat::ZCurve2D::new(resolution).map(compat::ZCurve2D::into_composed),
+            _ => compat::HilbertCurve2D::new(resolution).map(compat::HilbertCurve2D::into_composed),
+        };
+        curve.map_err(|e| self.error(&format!("{name}: {e}")))
+    }
+
     fn curve(&mut self) -> Result<ComposedCurve, String> {
         let family = self.word().to_string();
+        if family == "sfcurve_z" || family == "sfcurve_h" {
+            return self.sfcurve(&family);
+        }
         let build = match family.as_str() {
             "z" => ComposedCurve::z_order,
             "h" => ComposedCurve::hilbert,
             "r" => ComposedCurve::row_major,
             "p" => ComposedCurve::peano,
             other => {
-                return Err(self.error(&format!("unknown curve family '{other}': use z, h, r or p, a tile system or runnerup")))
+                return Err(self.error(&format!("unknown curve family '{other}': use z, h, r or p, sfcurve_z or sfcurve_h, a tile system or runnerup")))
             }
         };
         let items = self.items()?;
@@ -248,6 +271,17 @@ mod tests {
     }
 
     #[test]
+    fn parses_sfcurves_curves() {
+        for (spec, index) in [("sfcurve_z(65536)", 817991095), (" sfcurve_z( 2^16 ) ", 817991095), ("sfcurve_h(16)", 1976972476)] {
+            let c = parse(spec).unwrap();
+            assert_eq!(c.index(&[-77.0365, 38.8977]).unwrap(), index, "{spec}");
+        }
+        let c = parse("r(hour:0:168:168, sfcurve_h(16))").unwrap();
+        assert_eq!(c.leaves().iter().map(|d| d.name()).collect::<Vec<_>>(), ["hour", "lon", "lat"]);
+        assert_eq!(c.index(&[2.5, -77.0365, 38.8977]).unwrap(), (2 << 32) + 1976972476);
+    }
+
+    #[test]
     fn explains_errors() {
         for (spec, needle) in [
             ("q(x:0:1:4)", "unknown curve family 'q'"),
@@ -263,6 +297,10 @@ mod tests {
             ("gosper(3, x:0:1:2^10)", "expected ','"),
             ("gosper(6, x:0:1:4, y:0:1:4)", "needs a grid of at least"),
             ("z(t:0:1:4, dragon(99, x:0:1:4, y:0:1:4))", "2 to 64 levels"),
+            ("sfcurve_z(0)", "1 to 2147483647 cells"),
+            ("sfcurve_z(2^40)", "1 to 2147483647 cells"),
+            ("sfcurve_h(33)", "1 to 32 bits"),
+            ("sfcurve_h(x:0:1:4)", "expected an integer"),
             ("runnerup(x:[1])", "runnerup: "),
             ("runnerup(x:[1], y:[2,1])", "rising order"),
             ("runnerup(x:[1], y:[2 3])", "expected ']'"),

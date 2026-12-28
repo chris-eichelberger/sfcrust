@@ -15,8 +15,30 @@ pub struct Dimension {
     min: f64,
     max: f64,
     cells: u64,
-    /// Where each cell but the first starts, if the cells are levels.
-    thresholds: Option<Arc<[f64]>>,
+    /// How the cells are cut, unless they are equal.
+    cuts: Option<Cuts>,
+}
+
+/// Cells other than equal ones that share out `[min, max]`.
+#[derive(Debug, Clone, PartialEq)]
+enum Cuts {
+    /// Levels: where each cell but the first starts.
+    Levels(Arc<[f64]>),
+    /// The cells of an SFCurve curve, with this many steps from one end to the
+    /// other. The far end has a cell of its own, unless rounding keeps it out.
+    SfCurve(SfCurveCells, f64),
+}
+
+/// The formulas by which SFCurve's curves find a cell. They must stay as they
+/// are, down to the order of operations: stores hold the results.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum SfCurveCells {
+    /// Either dimension of `HilbertCurve2D`.
+    Hilbert,
+    /// Longitude in `ZCurve2D`.
+    Columns,
+    /// Latitude in `ZCurve2D`, which counts down from the maximum.
+    Rows,
 }
 
 /// A float as an unsigned key in value order (for non-NaN floats), so that
@@ -34,6 +56,53 @@ fn key(f: f64) -> u64 {
 #[inline]
 fn unkey(k: u64) -> f64 {
     f64::from_bits(if k >> 63 == 1 { k & !(1 << 63) } else { !k })
+}
+
+/// The first float in `bounds` whose key `reaches`, searching outwards from
+/// `estimate`. The lower bound must not reach, the upper one must, and no float
+/// may fall back once one before it has reached.
+#[inline]
+fn search(bounds: (f64, f64), estimate: f64, reaches: impl Fn(u64) -> bool) -> f64 {
+    // Invariant: `lo` does not reach, and `hi` does.
+    let (mut lo, mut hi) = (key(bounds.0), key(bounds.1));
+    // Step away from the estimate until the edge lies between `lo` and `hi`.
+    // Strides square, because floats near zero are so dense that a tiny
+    // distance can be 2^60 of them.
+    let mut k = key(estimate).clamp(lo + 1, hi);
+    let mut stride = 1u64;
+    let down = reaches(k);
+    loop {
+        if down {
+            hi = k;
+            k = k.saturating_sub(stride);
+        } else {
+            lo = k;
+            k = k.saturating_add(stride);
+        }
+        stride = stride.saturating_mul(stride).max(2);
+        if k <= lo || k >= hi {
+            break;
+        }
+        if reaches(k) != down {
+            if down {
+                lo = k;
+            } else {
+                hi = k;
+            }
+            break;
+        }
+    }
+    // Binary search on ordered keys is binary search on values, at most
+    // 64 steps.
+    while hi - lo > 1 {
+        let mid = lo + (hi - lo) / 2;
+        if reaches(mid) {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    unkey(hi)
 }
 
 /// A number of cells as a float. Many processors convert signed integers in
@@ -80,7 +149,7 @@ impl Dimension {
                 Self::MAX_CELLS
             )));
         }
-        Ok(Self { name, min, max, cells, thresholds: None })
+        Ok(Self { name, min, max, cells, cuts: None })
     }
 
     /// Creates a dimension of levels cut at `thresholds`, which must rise.
@@ -99,13 +168,32 @@ impl Dimension {
             )));
         }
         let cells = thresholds.len() as u64 + 1;
-        Ok(Self { name, min: f64::MIN, max: f64::MAX, cells, thresholds: Some(thresholds.into()) })
+        Ok(Self { name, min: f64::MIN, max: f64::MAX, cells, cuts: Some(Cuts::Levels(thresholds.into())) })
     }
 
     /// Where each level but the first starts, for a dimension made
     /// [`with_levels`](Self::with_levels).
     pub fn thresholds(&self) -> Option<&[f64]> {
-        self.thresholds.as_deref()
+        match &self.cuts {
+            Some(Cuts::Levels(t)) => Some(t),
+            _ => None,
+        }
+    }
+
+    /// A dimension cut as SFCurve does it, `steps` steps long.
+    pub(crate) fn sfcurve(name: &str, min: f64, max: f64, steps: u32, rule: SfCurveCells) -> Result<Self> {
+        let mut d = Self::with_cells(name, min, max, u64::from(steps) + 1)?;
+        d.cuts = Some(Cuts::SfCurve(rule, f64::from(steps)));
+        // With some numbers of steps, rounding puts the far end in the cell
+        // before, and nothing in its own.
+        d.cells = d.scale(min).max(d.scale(max)) + 1;
+        Ok(d)
+    }
+
+    /// Whether the cells are SFCurve's. Rows run against their values, so
+    /// components that need runs of cells in value order cannot take them.
+    pub(crate) fn is_sfcurve(&self) -> bool {
+        matches!(self.cuts, Some(Cuts::SfCurve(..)))
     }
 
     /// Longitude in degrees, `[-180, 180]`.
@@ -145,15 +233,18 @@ impl Dimension {
 
     /// Width of one cell; infinite for levels, which have no common width.
     pub fn cell_width(&self) -> f64 {
-        (self.max - self.min) / self.cells() as f64
+        match self.cuts {
+            Some(Cuts::SfCurve(_, steps)) => (self.max - self.min) / steps,
+            _ => (self.max - self.min) / self.cells() as f64,
+        }
     }
 
     /// The share of the dimension that `[lo, hi]` spans: of its range, or for
     /// levels, of their number.
     pub(crate) fn share(&self, lo: f64, hi: f64) -> f64 {
         let (lo, hi) = (lo.max(self.min), hi.min(self.max));
-        match &self.thresholds {
-            Some(_) if lo <= hi => (self.scale(hi) - self.scale(lo) + 1) as f64 / self.cells as f64,
+        match &self.cuts {
+            Some(Cuts::Levels(_)) if lo <= hi => (self.scale(hi) - self.scale(lo) + 1) as f64 / self.cells as f64,
             _ => (hi - lo) / (self.max - self.min),
         }
     }
@@ -175,9 +266,10 @@ impl Dimension {
     /// the nearest cell. NaN maps to cell 0.
     #[inline]
     pub fn ordinal_lenient(&self, value: f64) -> u64 {
-        match &self.thresholds {
-            Some(_) if value.is_nan() => 0,
-            Some(t) => t.partition_point(|&t| t <= value) as u64,
+        match &self.cuts {
+            Some(Cuts::Levels(_)) if value.is_nan() => 0,
+            Some(Cuts::Levels(t)) => t.partition_point(|&t| t <= value) as u64,
+            Some(Cuts::SfCurve(rule, steps)) => self.sfcurve_scale(*rule, *steps, value),
             // Positions never fall as values rise. So a value below `min` has
             // a position of 0 or less, and one above `max` has one in the last
             // cell or past it: `floor` clamps both.
@@ -186,14 +278,16 @@ impl Dimension {
     }
 
     /// The midpoint of a cell; for the first and last levels, which have
-    /// none, the value nearest their threshold. Ordinals past the last cell
-    /// are clamped.
+    /// none, the value nearest their threshold; for the curves of
+    /// [`compat`](crate::compat), what SFCurve decodes it to. Ordinals past the
+    /// last cell are clamped.
     #[inline]
     pub fn value(&self, ordinal: u64) -> f64 {
         let o = ordinal.min(self.cells() - 1);
-        match &self.thresholds {
-            Some(_) if o == 0 => self.last_value(0),
-            Some(_) if o == self.cells() - 1 => self.first_value(o),
+        match &self.cuts {
+            Some(Cuts::Levels(_)) if o == 0 => self.last_value(0),
+            Some(Cuts::Levels(_)) if o == self.cells() - 1 => self.first_value(o),
+            Some(Cuts::SfCurve(rule, steps)) => self.sfcurve_value(*rule, *steps, o),
             _ => {
                 let (lo, hi) = self.cell(o);
                 lo + (hi - lo) / 2.0
@@ -206,9 +300,19 @@ impl Dimension {
     /// last cell are clamped. Both are exact for [`ordinal`](Self::ordinal):
     /// a value maps to the cell iff it lies in `[lo, hi)`, or `[lo, max]` for
     /// the last cell.
+    ///
+    /// The latitudes of [`compat::ZCurve2D`](crate::compat::ZCurve2D) count
+    /// down from the north, so there the cell is `(lo, hi]`, or `[min, hi]` for
+    /// the last.
     #[inline]
     pub fn cell(&self, ordinal: u64) -> (f64, f64) {
         let o = ordinal.min(self.cells() - 1);
+        if self.is_sfcurve() {
+            let end = if o == self.cells() - 1 { self.upward(self.min, self.max).1 } else { self.first_value(o + 1) };
+            let (lo, hi) = self.upward(self.first_value(o), end);
+            // Turning a zero around makes it negative; adding zero undoes that.
+            return (lo + 0.0, hi + 0.0);
+        }
         let hi = if o == self.cells() - 1 { self.max } else { self.first_value(o + 1) };
         (self.first_value(o), hi)
     }
@@ -222,9 +326,14 @@ impl Dimension {
     /// later while it puts the float just below in an earlier cell. Arithmetic
     /// only says where to look first: a bad estimate costs time, and cannot
     /// change the answer.
+    ///
+    /// Like [`last_value`](Self::last_value), it is on the
+    /// [`upward`](Self::upward) axis.
     #[inline]
     fn first_value(&self, o: u64) -> f64 {
-        if o == 0 {
+        if let Some(Cuts::SfCurve(rule, steps)) = self.cuts {
+            self.sfcurve_first(rule, steps, o)
+        } else if o == 0 {
             self.min
         } else {
             self.first_by_offset(o).unwrap_or_else(|| self.first_by_search(o))
@@ -274,15 +383,12 @@ impl Dimension {
     /// The first value of any cell but cell 0, by search.
     #[inline(never)]
     fn first_by_search(&self, o: u64) -> f64 {
-        if let Some(t) = &self.thresholds {
+        if let Some(t) = self.thresholds() {
             return t[o as usize - 1];
         }
         // `scale` rounds a position down, so it gives cell `o` or later exactly
         // when the position is at least `o`.
         let reaches = |k: u64| self.position(unkey(k)) >= o as f64;
-        // Invariant: scale(unkey(lo)) < o <= scale(unkey(hi)).
-        let (mut lo, mut hi) = (key(self.min), key(self.max));
-
         // On paper the cell starts `offset` above `min`. `scale` rounds
         // `value - min`, though, so values get there from half a rounding step
         // lower. That is nearly always the answer, and two tests confirm it.
@@ -290,50 +396,14 @@ impl Dimension {
         let below = unkey(key(offset) - 1);
         let estimate = (self.min + below) + (offset - below) / 2.0;
 
-        // Otherwise step away from it until the edge lies between `lo` and
-        // `hi`. Strides square, because floats near zero are so dense that a
-        // tiny distance can be 2^60 of them.
-        let mut k = key(estimate).clamp(lo + 1, hi);
-        let mut stride = 1u64;
-        let down = reaches(k);
-        loop {
-            if down {
-                hi = k;
-                k = k.saturating_sub(stride);
-            } else {
-                lo = k;
-                k = k.saturating_add(stride);
-            }
-            stride = stride.saturating_mul(stride).max(2);
-            if k <= lo || k >= hi {
-                break;
-            }
-            if reaches(k) != down {
-                if down {
-                    lo = k;
-                } else {
-                    hi = k;
-                }
-                break;
-            }
-        }
-        // Binary search on ordered keys is binary search on values, at most
-        // 64 steps.
-        while hi - lo > 1 {
-            let mid = lo + (hi - lo) / 2;
-            if reaches(mid) {
-                hi = mid;
-            } else {
-                lo = mid;
-            }
-        }
-        unkey(hi)
+        // Otherwise step away from it.
+        search((self.min, self.max), estimate, reaches)
     }
 
     /// The largest value in bounds that maps to cell `o`.
     fn last_value(&self, o: u64) -> f64 {
         if o >= self.cells() - 1 {
-            self.max
+            self.upward(self.min, self.max).1
         } else {
             unkey(key(self.first_value(o + 1)) - 1)
         }
@@ -351,7 +421,8 @@ impl Dimension {
         if hi < self.min || lo > self.max {
             return Ok(None);
         }
-        Ok(Some((self.scale(lo.max(self.min)), self.scale(hi.min(self.max)))))
+        let (a, b) = (self.scale(lo.max(self.min)), self.scale(hi.min(self.max)));
+        Ok(Some((a.min(b), a.max(b))))
     }
 
     /// The ordinal interval of cells lying wholly inside `[lo, hi]`; `None`
@@ -360,6 +431,7 @@ impl Dimension {
         let Some((mut a, mut b)) = self.ordinal_interval(lo, hi)? else {
             return Ok(None);
         };
+        let (lo, hi) = self.upward(lo, hi);
         // A cell is wholly inside when every value that maps to it does:
         // decided on the exact first and last such values, not on the
         // arithmetic edges, which can be a rounding step off.
@@ -380,23 +452,27 @@ impl Dimension {
     /// Lenient indexing clamps out-of-bounds values (and NaN, into the first)
     /// into the edge cells, so a record there may lie outside a query.
     ///
-    /// Infinite bounds take those values in. With `hi` infinite the last cell
-    /// can be certified too, and an interval infinite both ways constrains
-    /// nothing, so it certifies every cell.
+    /// Infinite bounds take those values in. With `hi` infinite (or `lo`, if
+    /// the cells count down from the maximum) the last cell can be certified
+    /// too, and an interval infinite both ways constrains nothing, so it
+    /// certifies every cell.
     pub fn certain_interval(&self, lo: f64, hi: f64) -> Result<Option<(u64, u64)>> {
         let last = self.cells() - 1;
         if lo == f64::NEG_INFINITY && hi == f64::INFINITY {
             return Ok(Some((0, last)));
         }
+        let end = self.upward(lo, hi).1;
         Ok(self.inner_interval(lo, hi)?.and_then(|(a, b)| {
-            let (a, b) = (a.max(1), if hi == f64::INFINITY { b } else { b.min(last - 1) });
+            let (a, b) = (a.max(1), if end == f64::INFINITY { b } else { b.min(last - 1) });
             (a <= b).then_some((a, b))
         }))
     }
 
     fn scale(&self, value: f64) -> u64 {
-        if let Some(t) = &self.thresholds {
-            return t.partition_point(|&t| t <= value) as u64;
+        match &self.cuts {
+            Some(Cuts::Levels(t)) => return t.partition_point(|&t| t <= value) as u64,
+            Some(Cuts::SfCurve(rule, steps)) => return self.sfcurve_scale(*rule, *steps, value),
+            None => {}
         }
         self.floor(self.position(value))
     }
@@ -419,6 +495,62 @@ impl Dimension {
             // The cast rounds down: it drops the fraction, and turns NaN to 0.
             (position as i64).max(0) as u64
         }
+    }
+
+    /// An interval on the axis along which ordinals rise: the same one, or for
+    /// SFCurve's rows, the one of the negated values. Its own inverse.
+    #[inline]
+    fn upward(&self, lo: f64, hi: f64) -> (f64, f64) {
+        match self.cuts {
+            Some(Cuts::SfCurve(SfCurveCells::Rows, _)) => (-hi, -lo),
+            _ => (lo, hi),
+        }
+    }
+
+    /// The ordinal by SFCurve's formula. Values out of bounds go to the nearest
+    /// cell, where SFCurve fails or gives an index with no meaning; NaN goes to
+    /// cell 0, as it does there.
+    #[inline]
+    fn sfcurve_scale(&self, rule: SfCurveCells, steps: f64, value: f64) -> u64 {
+        // The cast rounds down, and turns NaN to 0.
+        self.sfcurve_position(rule, steps, value.clamp(self.min, self.max)) as u64
+    }
+
+    #[inline]
+    fn sfcurve_position(&self, rule: SfCurveCells, steps: f64, value: f64) -> f64 {
+        let span = self.max - self.min;
+        match rule {
+            SfCurveCells::Hilbert => (value - self.min) * steps / span,
+            SfCurveCells::Columns => (value - self.min) / (span / steps),
+            SfCurveCells::Rows => (self.max - value) / (span / steps),
+        }
+    }
+
+    /// What SFCurve decodes an ordinal to: the middle of a cell, or for
+    /// Hilbert, the start of it.
+    #[inline]
+    fn sfcurve_value(&self, rule: SfCurveCells, steps: f64, o: u64) -> f64 {
+        let (o, span) = (to_float(o), self.max - self.min);
+        let width = span / steps;
+        match rule {
+            SfCurveCells::Hilbert => o * span / steps + self.min,
+            SfCurveCells::Columns => (o * width + self.min + width / 2.0).clamp(self.min, self.max),
+            SfCurveCells::Rows => (self.max - o * width - width / 2.0).clamp(self.min, self.max),
+        }
+    }
+
+    /// [`first_value`](Self::first_value) for SFCurve's cells.
+    fn sfcurve_first(&self, rule: SfCurveCells, steps: f64, o: u64) -> f64 {
+        let (low, high) = self.upward(self.min, self.max);
+        if o == 0 {
+            return low;
+        }
+        let estimate = low + to_float(o) * (high - low) / steps;
+        let reaches = |k: u64| {
+            let (value, _) = self.upward(unkey(k), unkey(k));
+            self.sfcurve_position(rule, steps, value) >= to_float(o)
+        };
+        search((low, high), estimate, reaches)
     }
 }
 
@@ -813,6 +945,84 @@ mod tests {
                 assert!(a == 0 || d.first_value(a - 1) < lo);
                 assert!(b == cells - 1 || d.last_value(b + 1) > hi);
             }
+        }
+    }
+
+    fn sfcurve_dimensions() -> Vec<Dimension> {
+        let mut out = vec![];
+        // With 169 steps, 360 / (360 / 169) is less than 169.
+        for steps in [1, 2, 3, 7, 10, 15, 64, 169, 100, 1000, 65_535, 65_536, 1 << 30, i32::MAX as u32] {
+            for rule in [SfCurveCells::Hilbert, SfCurveCells::Columns, SfCurveCells::Rows] {
+                out.push(Dimension::sfcurve("lon", -180.0, 180.0, steps, rule).unwrap());
+                out.push(Dimension::sfcurve("lat", -90.0, 90.0, steps, rule).unwrap());
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn sfcurve_cells_have_exact_edges() {
+        let mut rng = SplitMix64::new(71);
+        for d in sfcurve_dimensions() {
+            let last = d.cells() - 1;
+            let down = d.upward(1.0, 1.0).0 < 0.0;
+            assert_eq!(d.ordinal(if down { d.max() } else { d.min() }).unwrap(), 0, "{d:?}");
+            assert_eq!(d.ordinal(if down { d.min() } else { d.max() }).unwrap(), last, "{d:?}");
+            let some = (0..200).map(|_| rng.below(d.cells())).chain([0, last, last - 1]);
+            for o in some {
+                let (lo, hi) = d.cell(o);
+                assert!(d.min() <= lo && lo <= hi && hi <= d.max(), "{d:?} {o}");
+                // The end that belongs to the cell, and the one that does not.
+                let (own, other, outside) = if down { (hi, lo, hi.next_up()) } else { (lo, hi, lo.next_down()) };
+                assert_eq!(d.ordinal(own).unwrap(), o, "{d:?}");
+                assert_eq!(d.ordinal(other).unwrap(), (o + 1).min(last), "{d:?}");
+                assert_eq!(d.ordinal_lenient(outside), o.saturating_sub(1), "{d:?}");
+                if o < last {
+                    let inside = if down { lo.next_up() } else { hi.next_down() };
+                    assert_eq!(d.ordinal(inside).unwrap(), o, "{d:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn sfcurve_cells_certify_only_values_inside() {
+        let mut rng = SplitMix64::new(73);
+        for d in sfcurve_dimensions().into_iter().filter(|d| d.cells() <= 170) {
+            // The first and last value of every cell, so that all of a cell is
+            // inside an interval exactly when these are.
+            let values: Vec<(f64, u64)> = (0..d.cells())
+                .flat_map(|o| {
+                    let (lo, hi) = d.cell(o);
+                    [lo, lo.next_up(), hi.next_down(), hi].map(|v| v.clamp(d.min(), d.max()))
+                })
+                .map(|v| (v, d.ordinal(v).unwrap()))
+                .collect();
+            for _ in 0..300 {
+                let mut pick = || values[rng.below(values.len() as u64) as usize].0;
+                let (a, b) = (pick(), pick());
+                let (lo, hi) = (a.min(b), a.max(b));
+                let inside = |v: f64| lo <= v && v <= hi;
+                let (first, end) = d.ordinal_interval(lo, hi).unwrap().unwrap();
+                let whole = d.inner_interval(lo, hi).unwrap();
+                for o in 0..d.cells() {
+                    let mut own = values.iter().filter(|v| v.1 == o).map(|v| v.0);
+                    assert_eq!((first..=end).contains(&o), own.clone().any(inside), "{d:?} [{lo}, {hi}] {o}");
+                    assert_eq!(whole.is_some_and(|(a, b)| a <= o && o <= b), own.all(inside), "{d:?} [{lo}, {hi}] {o}");
+                }
+                if let Some((a, b)) = d.certain_interval(lo, hi).unwrap() {
+                    assert!(0 < a && b < d.cells() - 1, "clamped values are in the cells at the ends");
+                }
+            }
+            // A side left open takes in what is clamped there; cell 0 has NaN.
+            let (open, shut) = if d.upward(1.0, 1.0).0 < 0.0 {
+                ((f64::NEG_INFINITY, d.max()), (d.min(), f64::INFINITY))
+            } else {
+                ((d.min(), f64::INFINITY), (f64::NEG_INFINITY, d.max()))
+            };
+            let last = d.cells() - 1;
+            assert_eq!(d.certain_interval(open.0, open.1).unwrap(), Some((1, last)));
+            assert_eq!(d.certain_interval(shut.0, shut.1).unwrap(), (last > 1).then_some((1, last.max(1) - 1)));
         }
     }
 }

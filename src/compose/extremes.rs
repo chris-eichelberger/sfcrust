@@ -2,6 +2,7 @@
 //! one input of a composition keeps the rare values of many columns easy to
 //! find.
 
+use super::refuse_sfcurve;
 use crate::dimension::Dimension;
 use crate::error::Result;
 use crate::runnerup::RunnerUpCurve;
@@ -31,6 +32,7 @@ pub struct Extremes {
 impl Extremes {
     /// The extremes of `dims`: 2 to 64 columns with 2 to 64 levels each.
     pub fn new(dims: Vec<Dimension>) -> Result<Self> {
+        refuse_sfcurve(&dims, "extremes")?;
         let levels: Vec<u64> = dims.iter().map(Dimension::cells).collect();
         Ok(Self { curve: RunnerUpCurve::new(&levels)?, dims })
     }

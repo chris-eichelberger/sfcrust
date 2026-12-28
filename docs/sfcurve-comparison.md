@@ -67,9 +67,12 @@ or run it yourself.
 - **Don't rely on SFCurve's `HilbertCurve2D.toRanges` as it is.** A quarter of
   the test queries failed or missed records:
   [see below](#sfcurves-hilbert-queries-can-miss-records).
-- **Switching means indexing again.** The two give a longitude and latitude
-  different index values. Only raw `Z2` and `Z3` values are the same. SFCurve's
-  Hilbert curve also decodes to the corner of a cell, not to its middle.
+- **Switching means indexing again, unless you use `compat`.** The curves
+  compared here give a longitude and latitude different index values. Only raw
+  `Z2` and `Z3` values are the same. SFCurve's Hilbert curve also decodes to the
+  corner of a cell, not to its middle. For existing data, `compat::ZCurve2D` and
+  `compat::HilbertCurve2D` in this crate give SFCurve's index values. They were
+  not timed for this page.
 
 ## Points
 

@@ -2,6 +2,7 @@
 //! composition can index boxes (bounding boxes, time intervals) as well as
 //! points.
 
+use super::refuse_sfcurve;
 use crate::dimension::Dimension;
 use crate::error::{Result, SfcError};
 use crate::xz::XzCurve;
@@ -21,6 +22,7 @@ impl Extent {
         let Some(first) = dims.first() else {
             return Err(SfcError::Composition("an extent needs at least one dimension".into()));
         };
+        refuse_sfcurve(&dims, "an extent")?;
         let cells = first.cells();
         if !cells.is_power_of_two() || dims.iter().any(|d| d.cells() != cells) {
             return Err(SfcError::Composition(format!(

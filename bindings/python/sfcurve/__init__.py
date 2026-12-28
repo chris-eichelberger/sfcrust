@@ -4,6 +4,9 @@ Curves are described in the composition spec language, for example::
 
     r(t:0:168:168, h(lon:-180:180:2^16, lat:-90:90:2^16))
 
+``sfcurve_z(65536)`` and ``sfcurve_h(16)`` give the index values of LocationTech
+SFCurve's ``ZCurve2D(65536)`` and ``HilbertCurve2D(16)``.
+
 The shared library is found through the ``SFCURVE_LIB`` environment variable,
 next to this package, or in the Cargo workspace's ``target/release``.
 """

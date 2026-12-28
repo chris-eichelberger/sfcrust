@@ -120,6 +120,23 @@ class CurveTest(unittest.TestCase):
         with self.assertRaisesRegex(SfcError, "rising order"):
             Curve("runnerup(cpu:[99,90], errors:[10])")
 
+    def test_sfcurve_indexes(self):
+        # Printed by SFCurve itself.
+        for spec, known in [
+            ("sfcurve_z(65536)", {(-77.0365, 38.8977): 817991095, (180, -90): 12884901888, (-180, 90): 0}),
+            ("sfcurve_h(16)", {(-77.0365, 38.8977): 1976972476, (178.4419, -18.1416): 3284333321, (-180, -90): 0}),
+        ]:
+            with Curve(spec) as c:
+                self.assertEqual([leaf.name for leaf in c.leaves], ["lon", "lat"])
+                for (lon, lat), index in known.items():
+                    self.assertEqual(c.index([lon, lat]), index, spec)
+                    box = [(max(lon - 1, -180), lon), (lat, min(lat + 1, 90))]
+                    self.assertTrue(any(r.lower <= index <= r.upper for r in c.ranges(box, max_ranges=20)), spec)
+                    with c.matcher(box) as m:
+                        self.assertEqual(m.next(index), index, spec)
+        with self.assertRaisesRegex(SfcError, "1 to 32 bits"):
+            Curve("sfcurve_h(33)")
+
     def test_errors_carry_messages(self):
         with self.assertRaisesRegex(SfcError, "unknown curve family"):
             Curve("q(x:0:1:4)")

@@ -7,6 +7,7 @@
 //! | `SpaceFillingCurve2D`              | [`geo::SpaceFillingCurve2D`]                 |
 //! | `toIndex` / `toPoint` / `toRanges` | `to_index` / `to_point` / `to_ranges`        |
 //! | `ZCurve2D`, `HilbertCurve2D`       | [`geo::ZCurve2D`], [`geo::HilbertCurve2D`]   |
+//! | the same, with the same index values | [`compat::ZCurve2D`], [`compat::HilbertCurve2D`] |
 //! | `IndexRange`, `CoveredRange`, `OverlappingRange` | [`IndexRange`] (`contained` flag) |
 //! | `RangeComputeHints`                | [`RangeComputeHints`]                        |
 //! | `Z2`, `Z3`                         | [`Z2`], [`Z3`]                               |
@@ -40,6 +41,7 @@
 
 mod bits;
 mod boxes;
+pub mod compat;
 pub mod compose;
 mod curve;
 mod density;

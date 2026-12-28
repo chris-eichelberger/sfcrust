@@ -1,6 +1,7 @@
 //! Tile components: a non-rectangular tile curve over two user-space
 //! dimensions, as one input of a composition.
 
+use super::refuse_sfcurve;
 use crate::dimension::Dimension;
 use crate::error::{Result, SfcError};
 use crate::tile::{TileCurve, TileSystem};
@@ -26,6 +27,9 @@ impl Tiling {
         if let Some(d) = [&x, &y].into_iter().find(|d| d.thresholds().is_some()) {
             return Err(SfcError::Composition(format!("a tiling needs evenly spaced dimensions; '{}' has levels", d.name())));
         }
+        let dims = [x, y];
+        refuse_sfcurve(&dims, "a tiling")?;
+        let [x, y] = dims;
         let curve = TileCurve::new(system, levels, x.cells(), y.cells())?;
         Ok(Self { curve, dims: [x, y] })
     }
