@@ -1,0 +1,76 @@
+# Hollow Earth
+
+A Blender animation of a space-filling curve over the whole Earth. The curve
+is a chain of straight segments inside a hollow globe, so at first it cannot be
+seen. As the Earth turns, its cells lift off in the curve's order, carrying the
+curve with them, and it shows through the gaps. Then they close again.
+
+The order comes from this repository's `sfcurve` library, so any
+two-dimensional curve it can describe will work.
+
+## Run it
+
+Needs Blender (written for 5.0) and, for the curves, Rust. No Python packages.
+
+```bash
+./fetch_assets.sh                          # 76 MB from NASA
+cargo build --release -p sfcurve-ffi       # skip if build/ has the library
+./render.sh zorder --curve zorder          # makes out/zorder.mp4
+```
+
+`render.sh` runs three Blenders at once; set `JOBS` to change that (each used
+about 3 GB of GPU memory here). If it is interrupted, run it again and it
+finishes the missing frames. For a quick look, render single frames instead:
+
+```bash
+blender -b --factory-startup --python scene.py -- --curve hilbert --still 1 900 --out out/test
+```
+
+`--save scene.blend` saves the scene, to open in Blender.
+
+## Choosing the curve
+
+| `--curve` | |
+|---|---|
+| `zorder`, `hilbert`, `rowmajor` | 32 x 16 cells; `--bits 3` for 16 x 8, `--bits 5` for 64 x 32 |
+| `peano` | 27 x 27 cells, as it needs powers of three |
+| `"h(lat:-90:90:2^4, lon:-180:180:2^4)"` | any sfcurve spec with exactly the dimensions `lon` and `lat` |
+| `my-order.csv` | any order: one `column,row` per line, from 0, with row 0 in the south |
+
+`--title` changes the caption. `python3 cells.py` counts each curve's jumps:
+steps to a cell that is not next to the last.
+
+The count treats the grid as flat. The Hilbert curve's one jump, halfway along,
+is from the first column to the last, and on the globe those touch at 180
+degrees. The last cell touches the first there too, so on the globe the Hilbert
+curve is a closed loop.
+
+Hexagon, dragon and triangle curves are not supported, since their cells are
+not longitude/latitude boxes.
+
+## Other options
+
+| Option | Default | |
+|---|---|---|
+| `--seconds`, `--fps` | 60, 30 | |
+| `--turns` | 1 | whole numbers loop seamlessly |
+| `--start` | -100 | longitude facing the camera at first |
+| `--lift` | 0.42 | how far cells rise, in Earth radii |
+| `--curve-stays` | off | leave the curve inside, rather than on its cells |
+| `--shrink` | 0.72 | size of risen cells; 1 keeps their true size, with narrower gaps |
+| `--relief` | 15 | vertical exaggeration; 0 for a smooth globe |
+| `--size`, `--samples` | 1920x1080, 32 | |
+
+## What you are seeing
+
+- Color runs along the curve: blue, violet, pink, then orange. A white pulse
+  runs along it as the cells open, again while they are open, and as they close.
+- Each corner of the curve touches the middle of its own cell's inner face, and
+  stays there as the cell moves. `--curve-stays` leaves the curve inside
+  instead: its whole shape is easier to see, but not which cell is which.
+- The far side of the curve is dimmer.
+- The sea floor is drawn at its depth, as if the oceans were drained.
+- North is up along the Earth's axis, and the stars are placed around that axis.
+  The Sun is placed for good light, not for a real date.
+
+See [ATTRIBUTION.md](ATTRIBUTION.md) for credits and terms.
