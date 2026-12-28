@@ -63,14 +63,22 @@ for curve in ("ZCurve2D", "HilbertCurve2D"):
     figures("| Plan a box exactly on `{}` | **{:.0f} µs** | {:,.0f} µs", curve, *exact)
 
 # "What this means in practice".
-calls = {curve: [int(index), int(invert)] for curve, index, invert in tables.rows(RESULTS / "java-calls.tsv")}
-hilbert = [theirs.point("HilbertCurve2D", operation) for operation in ("encode", "decode")]
-figures("takes {:.1f} to {:.1f} µs for Z-order", *(time / 1000 for time in calls["Z(lon, lat)"]))
-figures("For Hilbert it takes {:.1f} to {:.1f} µs", *(time / 1000 for time in calls["H(lon, lat)"]))
-claim("which is still quicker than SFCurve", *(a < b for a, b in zip(calls["H(lon, lat)"], hilbert)))
-
 encode = [library.point("ZCurve2D", "encode") for library in (ours, theirs)]
 decode = [library.point("ZCurve2D", "decode") for library in (ours, theirs)]
+hilbert = [theirs.point("HilbertCurve2D", operation) for operation in ("encode", "decode")]
+
+calls = defaultdict(list)
+for curve, *times in tables.rows(RESULTS / "java-calls.tsv"):
+    calls[curve].append([int(time) for time in times])
+claim("have the median of five runs", *(len(runs) == 5 for runs in calls.values()))
+calls = {curve: [median(times) for times in zip(*runs)] for curve, runs in calls.items()}
+for times in calls.values():
+    figures("takes {:.1f} µs to encode a point and {:.1f} µs to decode one", *(time / 1000 for time in times))
+longer = [here / there for here, there in zip(calls["Z(lon, lat)"], (encode[1], decode[1]))]
+claim("For Z-order, that's many times as long as SFCurve needs", min(longer) > 10)
+faster = [there / here for here, there in zip(calls["H(lon, lat)"], hilbert)]
+figures("For Hilbert, it's {:.0f} to {:.0f} times as fast as SFCurve", min(faster), max(faster))
+
 figures("encoding a billion Z-order points takes {:.1f} seconds here and {:.1f} in SFCurve", *encode)
 figures("With Hilbert it's {:.0f} seconds against", ours.point("HilbertCurve2D", "encode"))
 claim("against almost 7 minutes", 6.7 <= hilbert[0] / 60 <= 7)

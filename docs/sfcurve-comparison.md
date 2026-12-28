@@ -33,10 +33,10 @@ or run it yourself.
 ## What this means in practice
 
 - **Choose by language first.** SFCurve runs inside the JVM. From Java, a call
-  to this crate's native library takes 0.1 to 0.2 µs for Z-order, many times as
-  long as SFCurve needs. For Hilbert it takes 0.2 to 0.4 µs, which is still
-  quicker than SFCurve. (Those calls were timed on 24 December, before the
-  latest speedups.) From Rust, Python and C, this crate is the one to use.
+  to this crate's native library takes 0.1 µs to encode a point and 0.2 µs to
+  decode one. For Z-order, that's many times as long as SFCurve needs. For
+  Hilbert, it's 3 to 5 times as fast as SFCurve. From Rust, Python and C, this
+  crate is the one to use.
 - **The speed of points rarely matters for Z-order, but can for Hilbert.** On
   one thread, encoding a billion Z-order points takes 8.0 seconds here and 6.4
   in SFCurve, which is little next to storing them. With Hilbert it's 29
@@ -233,7 +233,7 @@ times, and takes the medians. The page has the median of three rounds for this
 crate, and of four to eight for SFCurve. SFCurve's rounds come from three runs
 of the same build, on 24 and 28 December. Whatever ran first in a new JVM took
 up to 1.8 times as long as later, so those rounds are left out, in SFCurve's
-favor.
+favor. Calls from Java to this crate have the median of five runs.
 
 **Checks.** Both libraries' queries were compared with a search through all
 records. This crate missed nothing in 1,262,670 queries, and SFCurve's Z-order

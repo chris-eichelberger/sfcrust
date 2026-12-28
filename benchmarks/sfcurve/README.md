@@ -53,19 +53,17 @@ as it is.
 | `counts/` | 24 December | SFCurve, round 1 |
 | `seeks.tsv` | 28 December | the output of `seeks.rs` |
 | `check-*.tsv` | 28 December | the output of `check.rs` and `Check.scala` |
-| `java-calls.tsv` | 24 December | the output of `Calls.java`, before this crate's latest speedups |
+| `java-calls.tsv` | 28 December | the output of `Calls.java`, from five runs |
 | `jmh.txt` | 24 December | the output of JMH |
 
 They come from an AMD Ryzen 9 3900X with Linux 7.3, Rust 1.100.1 and Temurin
-JDK 17.0.21. The rounds and JMH ran on cores 3 to 5 (`CORES=3-5,15-17`), and
-`Calls.java` on cores 4 to 7.
+JDK 17.0.21. All of the timing ran on cores 3 to 5 (`CORES=3-5,15-17`).
 
 - **SFCurve's round 1 is only used for its counts.** `Bench.scala` changed
   after it, so its times may not compare with the others.
-- **The programs were tidied up after these runs**, for publication. The names
+- **The programs were tidied up after the rounds**, for publication. The names
   and comments are new, but the timed code still compiles to the same machine
-  code (`bench.rs`) and bytecode (`Bench.scala`). `Calls.java` also timed a
-  third curve then, which the page doesn't use.
+  code (`bench.rs`) and bytecode (`Bench.scala`).
 
 To update the page, put new results here and paste in the new tables. Then
 `check_page.py` lists the figures in the text that no longer hold.

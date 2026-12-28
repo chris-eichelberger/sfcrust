@@ -4,7 +4,7 @@
 #   ./run.sh setup              gets SFCurve and its libraries, and builds both sides
 #   ./run.sh check [threads]    looks for records that plans miss
 #   ./run.sh time [first last]  times rounds 1 to 3, or others. Round 1 also counts ranges, for the tables.
-#   ./run.sh java               times calls from Java to this crate
+#   ./run.sh java               times calls from Java to this crate, five times
 #   ./run.sh jmh                times SFCurve with JMH, to check the times from "time"
 #
 # Everything it makes goes into build/. With CORES=2-4, the timed programs stay on those cores.
@@ -109,8 +109,9 @@ java_calls() {
   cargo build --release -p sfcurve-ffi --manifest-path ../../Cargo.toml --target-dir "$build/target"
   [ "$had_lock" ] || rm $lock
   javac -d "$build/classes/calls" $(find ../../bindings/java/src/main -name '*.java') java/Calls.java
-  $pin java -Djava.library.path="$build/target/release" -cp "$build/classes/calls" Calls |
-    tee "$build/results/java-calls.tsv"
+  for _ in 1 2 3 4 5; do
+    $pin java -Djava.library.path="$build/target/release" -cp "$build/classes/calls" Calls
+  done | tee "$build/results/java-calls.tsv"
 }
 
 jmh() {
