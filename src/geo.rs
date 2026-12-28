@@ -52,11 +52,13 @@ impl Grid for ZGrid {
         Ok(Self)
     }
 
+    #[inline]
     fn index_of(&self, [x, y]: [u64; 2]) -> u64 {
         // At most 32 bits each, the most that a resolution can be.
         Z2::new(x as u32, y as u32).0
     }
 
+    #[inline]
     fn cell_at(&self, index: u64) -> [u64; 2] {
         let (x, y) = Z2(index).decode();
         [x.into(), y.into()]
@@ -111,10 +113,12 @@ macro_rules! lon_lat_curve {
         }
 
         impl SpaceFillingCurve2D for $name {
+            #[inline]
             fn to_index(&self, x: f64, y: f64) -> u64 {
                 self.grid.index_of([self.lon.ordinal_lenient(x), self.lat.ordinal_lenient(y)])
             }
 
+            #[inline]
             fn to_point(&self, index: u64) -> Result<(f64, f64)> {
                 check_index(2 * self.resolution, index)?;
                 let [x, y] = self.grid.cell_at(index);

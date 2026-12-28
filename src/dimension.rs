@@ -21,6 +21,7 @@ pub struct Dimension {
 
 /// A float as an unsigned key in value order (for non-NaN floats), so that
 /// adjacent keys are adjacent floats.
+#[inline]
 fn key(f: f64) -> u64 {
     let bits = f.to_bits();
     if f.is_sign_negative() {
@@ -30,8 +31,16 @@ fn key(f: f64) -> u64 {
     }
 }
 
+#[inline]
 fn unkey(k: u64) -> f64 {
     f64::from_bits(if k >> 63 == 1 { k & !(1 << 63) } else { !k })
+}
+
+/// A number of cells as a float. Many processors convert signed integers in
+/// one step and unsigned ones in several, and cells need no more than 52 bits.
+#[inline]
+fn to_float(cells: u64) -> f64 {
+    cells as i64 as f64
 }
 
 impl Dimension {
@@ -164,17 +173,22 @@ impl Dimension {
 
     /// Like [`ordinal`](Self::ordinal), but clamps out-of-bounds values to
     /// the nearest cell. NaN maps to cell 0.
+    #[inline]
     pub fn ordinal_lenient(&self, value: f64) -> u64 {
-        if value.is_nan() {
-            0
-        } else {
-            self.scale(value.clamp(self.min, self.max))
+        match &self.thresholds {
+            Some(_) if value.is_nan() => 0,
+            Some(t) => t.partition_point(|&t| t <= value) as u64,
+            // Positions never fall as values rise. So a value below `min` has
+            // a position of 0 or less, and one above `max` has one in the last
+            // cell or past it: `floor` clamps both.
+            None => self.floor(self.position(value)),
         }
     }
 
     /// The midpoint of a cell; for the first and last levels, which have
     /// none, the value nearest their threshold. Ordinals past the last cell
     /// are clamped.
+    #[inline]
     pub fn value(&self, ordinal: u64) -> f64 {
         let o = ordinal.min(self.cells() - 1);
         match &self.thresholds {
@@ -192,6 +206,7 @@ impl Dimension {
     /// last cell are clamped. Both are exact for [`ordinal`](Self::ordinal):
     /// a value maps to the cell iff it lies in `[lo, hi)`, or `[lo, max]` for
     /// the last cell.
+    #[inline]
     pub fn cell(&self, ordinal: u64) -> (f64, f64) {
         let o = ordinal.min(self.cells() - 1);
         let hi = if o == self.cells() - 1 { self.max } else { self.first_value(o + 1) };
@@ -207,10 +222,58 @@ impl Dimension {
     /// later while it puts the float just below in an earlier cell. Arithmetic
     /// only says where to look first: a bad estimate costs time, and cannot
     /// change the answer.
+    #[inline]
     fn first_value(&self, o: u64) -> f64 {
         if o == 0 {
-            return self.min;
+            self.min
+        } else {
+            self.first_by_offset(o).unwrap_or_else(|| self.first_by_search(o))
         }
+    }
+
+    /// The first value of any cell but cell 0, without dividing. `None` if
+    /// floats cannot hold every cell's offset from `min`, or if the estimate
+    /// turns out wrong, which is rare.
+    ///
+    /// They can if there are `2^k` cells and the last `k` of the span's 53
+    /// binary digits are zeros, as with longitude and latitude to 47 bits.
+    /// Then cell `o` starts `o * span / 2^k` above `min`, with no digit lost,
+    /// and `scale` puts a value there or later exactly when `value - min`, as
+    /// rounded, is no less than this offset:
+    ///
+    /// - If it is no less, the position is `o` or more, and rounding the
+    ///   position cannot take it below `o`.
+    /// - If it is less, it falls short by a share of `2^-53` or more, because
+    ///   floats are no closer than that. The position falls short of `o` by
+    ///   the same share, and rounding makes up for less: at most half the
+    ///   distance to the float below `o`.
+    #[inline]
+    fn first_by_offset(&self, o: u64) -> Option<f64> {
+        let span = self.max - self.min;
+        let k = self.cells.trailing_zeros();
+        let zeros = (span.to_bits() | 1 << 52).trailing_zeros();
+        // In this range nothing below overflows or loses digits near zero.
+        // Levels are outside: their span is infinite.
+        if !self.cells.is_power_of_two() || zeros < k || !(1e-200..1e200).contains(&span) {
+            return None;
+        }
+        // Dividing by `2^k` takes `k` off the exponent.
+        let offset = to_float(o) * f64::from_bits(span.to_bits() - (u64::from(k) << 52));
+        // `value - min` is rounded, so values get there from half a rounding
+        // step lower.
+        let below = f64::from_bits(offset.to_bits() - 1);
+        let first = (self.min + below) + (offset - below) / 2.0;
+        // The float before it: one step nearer to zero, or away if negative.
+        let bits = first.to_bits() as i64;
+        let before = f64::from_bits((bits - (bits >> 63 | 1)) as u64);
+        let found = first - self.min >= offset && before - self.min < offset;
+        // The search tells the two zeros apart, and this does not.
+        (found && first != 0.0).then_some(first)
+    }
+
+    /// The first value of any cell but cell 0, by search.
+    #[inline(never)]
+    fn first_by_search(&self, o: u64) -> f64 {
         if let Some(t) = &self.thresholds {
             return t[o as usize - 1];
         }
@@ -335,22 +398,27 @@ impl Dimension {
         if let Some(t) = &self.thresholds {
             return t.partition_point(|&t| t <= value) as u64;
         }
-        let x = self.position(value);
-        if x <= 0.0 {
-            0
-        } else if x >= self.cells() as f64 {
-            self.cells() - 1
-        } else {
-            // The cast rounds down: it drops the fraction.
-            x as u64
-        }
+        self.floor(self.position(value))
     }
 
     /// Distance of `value` from `min` in cells, for equal ones.
+    #[inline]
     fn position(&self, value: f64) -> f64 {
         // Multiplying before dividing keeps edges that are exact in decimal,
         // such as 3.0 on [0, 7] with 7 cells, exact here too.
-        (value - self.min) * self.cells() as f64 / (self.max - self.min)
+        (value - self.min) * to_float(self.cells) / (self.max - self.min)
+    }
+
+    /// The cell at a position, for equal ones: the first if it is below 0 or
+    /// NaN, and the last if it is past the end.
+    #[inline]
+    fn floor(&self, position: f64) -> u64 {
+        if position >= to_float(self.cells) {
+            self.cells - 1
+        } else {
+            // The cast rounds down: it drops the fraction, and turns NaN to 0.
+            (position as i64).max(0) as u64
+        }
     }
 }
 
@@ -615,6 +683,76 @@ mod tests {
             let zero = d.ordinal_lenient(0.0);
             for o in [zero, zero + 1, 1, d.cells() - 1, rng.below(d.cells()), rng.below(d.cells())] {
                 assert_edge_is_exact(&d, o.min(d.cells() - 1));
+            }
+        }
+    }
+
+    #[test]
+    fn offsets_give_the_same_edges_as_a_search() {
+        let mut rng = SplitMix64::new(29);
+        let mut found = 0;
+        for _ in 0..20_000 {
+            // Spans of few enough digits, at any distance from zero.
+            let bits = 1 + rng.below(u64::from(Dimension::MAX_BITS)) as u32;
+            let digits = 1 + rng.below(1 << (53 - bits));
+            let span = digits as f64 * 2f64.powi(rng.below(400) as i32 - 200);
+            let min = match rng.below(4) {
+                0 => 0.0,
+                1 => -span / 2.0,
+                2 => -span * rng.unit(),
+                _ => (rng.unit() - 0.5) * span * 2f64.powi(rng.below(50) as i32),
+            };
+            let Ok(d) = Dimension::new("p", min, min + span, bits) else {
+                continue; // The span is lost to rounding.
+            };
+            let last = d.cells() - 1;
+            for o in [1, last, d.ordinal_lenient(0.0), 1 + rng.below(last), 1 + rng.below(last)] {
+                if let Some(first) = d.first_by_offset(o.max(1)) {
+                    found += 1;
+                    assert_eq!(first.to_bits(), first_value_by_search(&d, o.max(1)).to_bits(), "cell {o} of {d:?}");
+                }
+            }
+        }
+        assert!(found > 80_000, "only {found} of 100,000 edges needed no search");
+    }
+
+    #[test]
+    fn longitude_and_latitude_edges_need_no_search() {
+        let mut rng = SplitMix64::new(31);
+        // With one bit more, some edges lie halfway between two floats, and
+        // the estimate can be the wrong one.
+        for bits in 1..=46 {
+            for d in [Dimension::longitude(bits).unwrap(), Dimension::latitude(bits).unwrap()] {
+                let last = d.cells() - 1;
+                for o in [1, last, last / 2 + 1, 1 + rng.below(last), 1 + rng.below(last)] {
+                    assert!(d.first_by_offset(o).is_some(), "cell {o} of {d:?}");
+                }
+            }
+        }
+        // Spans that do not divide evenly, levels, and more cells than the
+        // span has digits for.
+        let thirds = Dimension::with_cells("p", 0.0, 1.0, 3).unwrap();
+        let tenths = Dimension::new("p", 0.0, 0.1, 8).unwrap();
+        let levels = Dimension::with_levels("p", &[1.0, 2.0, 3.0]).unwrap();
+        for d in [thirds, tenths, levels, Dimension::longitude(48).unwrap()] {
+            assert_eq!(d.first_by_offset(1), None, "{d:?}");
+        }
+    }
+
+    #[test]
+    fn values_out_of_bounds_go_to_the_cells_at_the_ends() {
+        let mut rng = SplitMix64::new(37);
+        for _ in 0..20_000 {
+            // Bounds of any size, with spans too wide for an f64 among them.
+            let any = |rng: &mut SplitMix64| f64::from_bits(rng.next_u64());
+            let (a, b) = (any(&mut rng), any(&mut rng));
+            let cells = 2 + rng.next_u64() % (1 << (1 + rng.below(52)));
+            let Ok(d) = Dimension::with_cells("p", a.min(b), a.max(b), cells.min(Dimension::MAX_CELLS)) else {
+                continue;
+            };
+            for v in [d.min.next_down(), d.max.next_up(), any(&mut rng), f64::NEG_INFINITY, f64::INFINITY, f64::NAN] {
+                let expected = if v.is_nan() { 0 } else { d.scale(v.clamp(d.min, d.max)) };
+                assert_eq!(d.ordinal_lenient(v), expected, "{v:e} in {d:?}");
             }
         }
     }
