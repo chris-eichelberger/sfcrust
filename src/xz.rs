@@ -354,17 +354,20 @@ impl XzRefine<'_> {
 
 impl Refine for XzRefine<'_> {
     type State = Node;
+    type Mark = ();
 
     fn root(&self) -> Result<Cell<Node>> {
         Ok(self.cell(IndexTree::root(self.curve), 0))
     }
 
-    fn split(&self, cell: &Cell<Node>, out: &mut Vec<Cell<Node>>) -> Result<()> {
+    fn split(&self, _: u64, depth: u32, node: &Node, child: &mut impl FnMut(Cell<Node>)) -> Result<()> {
         let mut nodes = Vec::new();
-        self.curve.children(&cell.state, &mut nodes);
-        out.extend(nodes.into_iter().map(|n| self.cell(n, cell.depth + 1)));
+        self.curve.children(node, &mut nodes);
+        nodes.into_iter().for_each(|n| child(self.cell(n, depth + 1)));
         Ok(())
     }
+
+    fn mark(&self) {}
 }
 
 /// An XZ curve over named user-space dimensions.

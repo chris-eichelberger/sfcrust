@@ -23,11 +23,12 @@ use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::{Mutex, PoisonError};
 
-use super::runs::span_split;
-use super::{padded_region, Component, ComposedCurve, Extent, Extremes, HullPlanner, Kind, Schedule, Tiling};
+use super::{padded_region, span_split};
+use super::{Component, ComposedCurve, Extent, Extremes, HullPlanner, Kind, Schedule, Tiling};
+use crate::boxes::{self, Nest, Steps};
 use crate::compose::ComposedPlanner;
 use crate::density::Density;
-use crate::engine::{refine_and_select, Cell, Mark, Matcher, Plan, PlanStats, Refine};
+use crate::engine::{refine_and_select, Cell, Matcher, Plan, PlanStats, Refine};
 use crate::error::Result;
 use crate::range::{Containment, IndexRange, RangeComputeHints};
 use crate::tree::{section_part, IndexTree, Node, Region};
@@ -872,8 +873,14 @@ impl<'a> ComposedRefine<'a> {
 
     /// Splits a root combinator cell, building states only for children the
     /// engine will keep refining.
-    fn split_product(&self, cell: &Cell<CellState>, schedule: Schedule, out: &mut Vec<Cell<CellState>>) {
-        let (State::Product { lo, len, slots }, pc) = cell.state else { unreachable!() };
+    fn split_product(
+        &self,
+        schedule: Schedule,
+        depth: u32,
+        state: &CellState,
+        child: &mut impl FnMut(Cell<CellState>),
+    ) {
+        let (State::Product { lo, len, slots }, pc) = *state else { unreachable!() };
         let ctx = &self.ctx;
         let Some(j) = self.curve.pick(schedule, slots, ctx) else { return };
         let slot = ctx.get(ctx.slot(slots, j));
@@ -885,14 +892,14 @@ impl<'a> ComposedRefine<'a> {
             let cj = component.counts(&part, ctx, self.leaf_at[j]);
             let total = self.replaced(pc, j, cj);
             if Self::decided(&total) {
-                out.push(Self::settled(offset as u64, child_len, total, cell.depth + 1));
+                child(Self::settled(offset as u64, child_len, total, depth + 1));
             } else {
                 let id = ctx.alloc(part);
                 let mut arena = ctx.arena.borrow_mut();
                 let child_slots = arena.ids_with(slots, j, id);
                 let counts = arena.counts_with(pc, j, cj);
                 let state = State::Product { lo: offset as u64, len: child_len, slots: child_slots };
-                out.push(Self::with(offset as u64, child_len, total, cell.depth + 1, (state, counts)));
+                child(Self::with(offset as u64, child_len, total, depth + 1, (state, counts)));
             }
             offset += child_len;
         }
@@ -901,8 +908,8 @@ impl<'a> ComposedRefine<'a> {
     /// Splits a root transform cell along its section, building states only
     /// for children the engine will keep refining. `false` if the parent has
     /// no section here.
-    fn split_section(&self, cell: &Cell<CellState>, out: &mut Vec<Cell<CellState>>) -> bool {
-        let (State::Transform { node, region, slots }, pc) = cell.state else { unreachable!() };
+    fn split_section(&self, depth: u32, state: &CellState, child: &mut impl FnMut(Cell<CellState>)) -> bool {
+        let (State::Transform { node, region, slots }, pc) = *state else { unreachable!() };
         let Kind::Transform { curve, .. } = &self.curve.kind else { unreachable!() };
         let ctx = &self.ctx;
         let tree = curve.tree().expect("transforms have trees");
@@ -917,7 +924,7 @@ impl<'a> ComposedRefine<'a> {
         let whole = ctx.interval(region, d);
         let mut nodes = Vec::new();
         tree.children(&node, &mut nodes);
-        for (k, child) in nodes.into_iter().enumerate() {
+        for (k, node) in nodes.into_iter().enumerate() {
             let (a, b) = section_part(whole, section, k);
             let want = (a, u128::from(b - a) + 1);
             let part = if nested == NONE { None } else { parts.iter().find(|p| p.run() == want).copied() };
@@ -927,15 +934,15 @@ impl<'a> ComposedRefine<'a> {
             };
             let total = self.replaced(pc, d, cd);
             if Self::decided(&total) {
-                out.push(Self::settled(child.lo, child.len(), total, cell.depth + 1));
+                child(Self::settled(node.lo, node.len(), total, depth + 1));
             } else {
                 let id = part.map_or(NONE, |p| ctx.alloc(p));
                 let mut arena = ctx.arena.borrow_mut();
                 let child_region = arena.region_with(region, d, (a, b));
                 let child_slots = if nested == NONE { slots } else { arena.ids_with(slots, d, id) };
                 let counts = arena.counts_with(pc, d, cd);
-                let state = State::Transform { node: child, region: child_region, slots: child_slots };
-                out.push(Self::with(child.lo, child.len(), total, cell.depth + 1, (state, counts)));
+                let state = State::Transform { node, region: child_region, slots: child_slots };
+                child(Self::with(node.lo, node.len(), total, depth + 1, (state, counts)));
             }
         }
         true
@@ -991,6 +998,8 @@ impl Density for Weigher<'_> {
 
 impl Refine for ComposedRefine<'_> {
     type State = CellState;
+    /// The lengths of the arena's four lists.
+    type Mark = [usize; 4];
 
     fn density(&self) -> Option<&dyn Density> {
         self.weigher.as_ref().map(|w| w as &dyn Density)
@@ -1000,38 +1009,50 @@ impl Refine for ComposedRefine<'_> {
         self.weigher.as_ref().map_or(1.0, |w| w.unit)
     }
 
-    fn mark(&self) -> Mark {
+    fn mark(&self) -> Self::Mark {
         let a = self.ctx.arena.borrow();
-        Mark([a.states.len(), a.ids.len(), a.regions.len(), a.counts.len()])
+        [a.states.len(), a.ids.len(), a.regions.len(), a.counts.len()]
     }
 
-    fn reset(&self, mark: Mark) {
+    fn reset(&self, [s, i, r, c]: Self::Mark) {
         let mut a = self.ctx.arena.borrow_mut();
-        let [s, i, r, c] = mark.0;
         a.states.truncate(s);
         a.ids.truncate(i);
         a.regions.truncate(r);
         a.counts.truncate(c);
     }
 
+    #[cfg(test)]
+    fn scratch(&self) -> usize {
+        self.mark().iter().sum()
+    }
+
     fn root(&self) -> Result<Cell<Self::State>> {
         Ok(self.cell(self.curve.root_state(&self.ctx), 0, None))
     }
 
-    fn split(&self, cell: &Cell<Self::State>, out: &mut Vec<Cell<Self::State>>) -> Result<()> {
-        if !self.eager && cell.state.1.len > 0 {
-            match (&self.curve.kind, &cell.state.0) {
+    fn split(
+        &self,
+        _: u64,
+        depth: u32,
+        state: &Self::State,
+        child: &mut impl FnMut(Cell<Self::State>),
+    ) -> Result<()> {
+        if !self.eager && state.1.len > 0 {
+            match (&self.curve.kind, &state.0) {
                 (Kind::Combinator { schedule, .. }, State::Product { .. }) => {
-                    self.split_product(cell, *schedule, out);
+                    self.split_product(*schedule, depth, state, child);
                     return Ok(());
                 }
-                (Kind::Transform { .. }, State::Transform { .. }) if self.split_section(cell, out) => return Ok(()),
+                (Kind::Transform { .. }, State::Transform { .. }) if self.split_section(depth, state, child) => {
+                    return Ok(());
+                }
                 _ => {}
             }
         }
         let mut parts = Vec::new();
-        self.curve.children(&cell.state.0, &self.ctx, &mut parts);
-        out.extend(parts.into_iter().map(|p| self.cell(p, cell.depth + 1, Some(&cell.state))));
+        self.curve.children(&state.0, &self.ctx, &mut parts);
+        parts.into_iter().for_each(|p| child(self.cell(p, depth + 1, Some(state))));
         Ok(())
     }
 }
@@ -1122,8 +1143,42 @@ pub(crate) fn plan(
         let stats = PlanStats { matched, scanned, waste: scanned.saturating_sub(matched), ..PlanStats::default() };
         return Ok(Plan { ranges, stats });
     }
+    if !force_oracle {
+        if let Some(plan) = plan_boxes(curve, &ctx, hints, matched) {
+            return plan;
+        }
+    }
     let r = ComposedRefine { weigher: Weigher::of(curve)?, ..ComposedRefine::new(curve, ctx) };
     refine_and_select(&r, hints, matched)
+}
+
+/// Plans a curve, or a curve of curves, over a few plain dimensions. `None`
+/// for other compositions.
+fn plan_boxes(curve: &ComposedCurve, ctx: &Ctx, hints: &RangeComputeHints, matched: u128) -> Option<Result<Plan>> {
+    if curve.leaves.len() > boxes::MOST {
+        return None;
+    }
+    let kinds: Vec<_> = (curve.leaves.iter().zip(&ctx.leaves).zip(&ctx.inner_flat))
+        .map(|((d, &may), &must)| [(0, d.cells() - 1), may, must])
+        .collect();
+    let plain = curve.components.iter().all(|c| matches!(c, Component::Dimension(_)));
+    let single = match &curve.kind {
+        _ if !plain => None,
+        Kind::Combinator { raw: None, schedule } => {
+            Some((Steps::Spans(*schedule), kinds.iter().map(|k| k[0]).collect()))
+        }
+        Kind::Combinator { raw: Some(raw), .. } | Kind::Transform { curve: raw, .. } => {
+            raw.tree().and_then(IndexTree::shortcut).map(|s| (s.0, padded_region(raw.as_ref())))
+        }
+        Kind::Opaque { .. } => None,
+    };
+    match single {
+        Some((steps, full)) => boxes::plan(steps, &full, &kinds, hints, matched),
+        None => {
+            let nest = Nest::of(curve)?;
+            boxes::plan(Steps::Nested(&nest), &nest.full, &kinds, hints, matched)
+        }
+    }
 }
 
 /// A skip-scan matcher for `query` on `curve`. Opaque curves are matched

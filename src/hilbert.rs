@@ -13,6 +13,7 @@
 //! up in tables, which hold what the functions of [`Frame`] return.
 
 use crate::bits::{gray, gray_inverse, low_mask, rotl, rotr, shl, shr, trailing_set_bits};
+use crate::boxes::{Shortcut, Steps};
 use crate::curve::{check_index, check_len, check_point, validate_precisions, Curve, CurveFamily, OrdinalBox};
 use crate::error::Result;
 use crate::planner::{self, Corner, Decompose, Node};
@@ -37,6 +38,8 @@ pub struct CompactHilbertCurve {
     /// dimensions for tables. They follow from the other fields, so they are
     /// left out when curves are compared or printed.
     turns: Vec<&'static Turns>,
+    /// The same tables for each index bit, the highest bit first.
+    turns_by_depth: Vec<&'static Turns>,
 }
 
 impl PartialEq for CompactHilbertCurve {
@@ -118,13 +121,26 @@ impl Frame {
 ///
 /// Nothing else about a curve or a level matters to them. So each table is
 /// made once, for the first curve that needs it, and later curves share it.
-struct Turns {
+pub(crate) struct Turns {
     /// How many dimensions are active.
     active: u32,
     /// By frame and coordinate bits: the child's rank and frame.
     ranks: [(u8, u8); Turns::SIZE],
     /// By frame and rank: the child's coordinate bits and frame.
     bits: [(u8, u8); Turns::SIZE],
+    /// By frame and the rank bits already taken, under a leading one: how
+    /// what is left of the cell divides in two.
+    halves: [Halves; Turns::SIZE],
+}
+
+/// One bit's step down the index tree.
+#[derive(Clone, Copy, Default)]
+struct Halves {
+    dim: u8,
+    /// Whether the first half in index order is the dimension's upper one.
+    reversed: bool,
+    /// Where the halves are in the table for the next bit.
+    next: [u16; 2],
 }
 
 impl Turns {
@@ -145,7 +161,12 @@ impl Turns {
     }
 
     fn new(n: u32, active: u64) -> Self {
-        let mut turns = Self { active: active.count_ones(), ranks: [(0, 0); Self::SIZE], bits: [(0, 0); Self::SIZE] };
+        let mut turns = Self {
+            active: active.count_ones(),
+            ranks: [(0, 0); Self::SIZE],
+            bits: [(0, 0); Self::SIZE],
+            halves: [Halves::default(); Self::SIZE],
+        };
         let number = |frame: Frame| u64::from(frame.direction) << n | frame.entry;
         for frame in (0..n).flat_map(|direction| (0..1 << n).map(move |entry| Frame { entry, direction })) {
             for child in 0..1 << n {
@@ -157,8 +178,41 @@ impl Turns {
                     turns.bits[at] = (bits as u8, number(below) as u8);
                 }
             }
+            for taken in 1..1 << turns.active {
+                let frame = (number(frame) << n) as usize;
+                turns.halves[frame | taken] = turns.halves(frame, taken, n);
+            }
         }
         turns
+    }
+
+    /// Reads from `bits` how a cell divides once some rank bits are taken.
+    fn halves(&self, frame: usize, taken: usize, n: u32) -> Halves {
+        let left = self.active - taken.ilog2() - 1;
+        let children = |half: usize| {
+            let first = ((taken << 1 | half) << left) - (1 << self.active);
+            &self.bits[frame | first..][..1 << left]
+        };
+        // The halves lie on opposite sides of one dimension.
+        let upper = |half| children(half).iter().fold(u8::MAX, |all, &(bits, _)| all & bits);
+        let lower = |half| children(half).iter().fold(u8::MAX, |all, &(bits, _)| all & !bits);
+        let reversed = upper(0) & lower(1);
+        let next = [0, 1].map(|half| match left {
+            0 => (usize::from(children(half)[0].1) << n | 1) as u16,
+            _ => (frame | taken << 1 | half) as u16,
+        });
+        Halves { dim: (reversed | lower(0) & upper(1)).trailing_zeros() as u8, reversed: reversed != 0, next }
+    }
+
+    /// The state of the whole curve, in the table for the highest bit.
+    pub(crate) const START: u32 = 1;
+
+    /// The dimension that a cell in this state divides, whether its first half
+    /// is the upper one, and the states of the halves for the next bit.
+    #[inline(always)]
+    pub(crate) fn halve(&self, state: u32) -> (usize, bool, [u32; 2]) {
+        let h = &self.halves[state as usize % Self::SIZE];
+        (usize::from(h.dim), h.reversed, h.next.map(u32::from))
     }
 }
 
@@ -221,9 +275,14 @@ impl CompactHilbertCurve {
         let active = (0..levels)
             .map(|level| p.iter().enumerate().filter(|&(_, &m)| m > level).fold(0, |acc, (j, _)| acc | (1 << j)))
             .collect();
-        let mut curve = Self { total: p.iter().sum(), precisions: p, active, turns: Vec::new() };
+        let total = p.iter().sum();
+        let mut curve = Self { precisions: p, total, active, turns: Vec::new(), turns_by_depth: Vec::new() };
         if curve.n() <= Turns::MOST {
             curve.turns = curve.active.iter().map(|&active| Turns::of(curve.n(), active)).collect();
+            curve.turns_by_depth.reserve_exact(total as usize);
+            for &turns in curve.turns.iter().rev() {
+                curve.turns_by_depth.extend((0..turns.active).map(|_| turns));
+            }
         }
         Ok(curve)
     }
@@ -479,6 +538,10 @@ impl IndexTree for CompactHilbertCurve {
     fn section(&self, node: &tree::Node) -> Option<Section> {
         (!node.is_leaf()).then(|| self.cursor_section(&Cursor::unpack(node.state)))
     }
+
+    fn shortcut(&self) -> Option<Shortcut<'_>> {
+        (!self.turns.is_empty()).then(|| Shortcut(Steps::Turns(&self.turns_by_depth)))
+    }
 }
 
 impl Decompose for CompactHilbertCurve {
@@ -656,6 +719,27 @@ mod tests {
                 assert_table_agrees_with_bits(&c, &p);
             }
         }
+    }
+
+    #[test]
+    fn tables_divide_cells_as_the_tree_does() {
+        fn check(c: &CompactHilbertCurve, node: &tree::Node, depth: usize, state: u32) {
+            let Some(section) = c.section(node) else { return };
+            let (dim, reversed, next) = c.turns_by_depth[depth].halve(state);
+            assert_eq!((dim, reversed), (section.dim, section.reversed), "{c:?}: {node:?}");
+            let mut children = Vec::new();
+            c.children(node, &mut children);
+            children.iter().zip(next).for_each(|(child, state)| check(c, child, depth + 1, state));
+        }
+        for n in 1..=Turns::MOST {
+            for shape in 0..3u32.pow(n) {
+                let shape: Vec<u32> = (0..n).map(|j| 1 + shape / 3u32.pow(j) % 3).collect();
+                let c = CompactHilbertCurve::new(&shape).unwrap();
+                assert_eq!(c.turns_by_depth.len() as u32, c.total);
+                check(&c, &IndexTree::root(&c), 0, Turns::START);
+            }
+        }
+        assert!(CompactHilbertCurve::new(&[2; 5]).unwrap().shortcut().is_none());
     }
 
     #[test]

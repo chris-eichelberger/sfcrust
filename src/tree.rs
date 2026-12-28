@@ -95,11 +95,25 @@ pub trait IndexTree: Send + Sync {
         let _ = node;
         None
     }
+
+    /// How a built-in curve divides its cells, which spares planners the
+    /// nodes. Other curves have nothing to give here.
+    #[doc(hidden)]
+    fn shortcut(&self) -> Option<crate::boxes::Shortcut<'_>> {
+        None
+    }
 }
 
 /// Splits `node` into `radix` equal runs, with child `k`'s state given by
 /// `state(k)`.
 pub(crate) fn split_equal(node: &Node, radix: u32, state: impl Fn(u32) -> [u64; 4], out: &mut Vec<Node>) {
+    // Most splits are in two, which needs no wide divisions.
+    if radix == 2 {
+        let middle = node.lo + (node.hi - node.lo) / 2;
+        out.push(Node { lo: node.lo, hi: middle, state: state(0) });
+        out.push(Node { lo: middle + 1, hi: node.hi, state: state(1) });
+        return;
+    }
     let part = node.len() / u128::from(radix);
     debug_assert_eq!(part * u128::from(radix), node.len());
     for k in 0..radix {
@@ -111,6 +125,10 @@ pub(crate) fn split_equal(node: &Node, radix: u32, state: impl Fn(u32) -> [u64; 
 /// The part of `interval` that child `k` of a `section` step covers.
 pub(crate) fn section_part(interval: (u64, u64), section: Section, k: usize) -> (u64, u64) {
     let (a, b) = interval;
+    if section.radix == 2 {
+        let middle = a + (b - a) / 2;
+        return if section.reversed == (k == 0) { (middle + 1, b) } else { (a, middle) };
+    }
     let width = (u128::from(b) - u128::from(a) + 1) / u128::from(section.radix);
     let part = if section.reversed { section.radix as usize - 1 - k } else { k } as u128;
     let start = u128::from(a) + part * width;

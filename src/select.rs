@@ -26,7 +26,18 @@ pub(crate) fn select(
     density: Option<&dyn Density>,
 ) -> Vec<IndexRange> {
     ranges.sort_unstable_by_key(|r| r.lower);
-    let merged = merge_adjacent(ranges);
+    select_sorted(merge_adjacent(ranges), max_ranges, cost, density)
+}
+
+/// [`select`] for ranges in index order, with touching ones of the same kind
+/// already merged.
+pub(crate) fn select_sorted(
+    merged: Vec<IndexRange>,
+    max_ranges: Option<usize>,
+    cost: Option<CostModel>,
+    density: Option<&dyn Density>,
+) -> Vec<IndexRange> {
+    debug_assert!(merged.windows(2).all(|w| w[0].upper < w[1].lower), "ranges out of order");
     let density = density.unwrap_or(&Uniform);
     let max = max_ranges.map(|m| m.max(1));
     let greedy = |ranges: Vec<IndexRange>| {
@@ -122,9 +133,13 @@ pub(crate) fn coalesce_by(ranges: Vec<IndexRange>, max: usize, density: &dyn Den
         .enumerate()
         .map(|(i, w)| (gap(&w[0], &w[1], density), w[1].lower - w[0].upper - 1, i))
         .collect();
-    gaps.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+    // Which gaps are the lightest matters, but not their order.
+    let lightest = ranges.len() - max;
+    if lightest < gaps.len() {
+        gaps.select_nth_unstable_by(lightest, |a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+    }
     let mut bridge = vec![false; ranges.len() - 1];
-    for &(_, _, i) in &gaps[..ranges.len() - max] {
+    for &(_, _, i) in &gaps[..lightest] {
         bridge[i] = true;
     }
     let mut out = Vec::with_capacity(max);
@@ -274,6 +289,32 @@ mod tests {
                 IndexRange { lower: lo, upper: hi, contained: rng.below(3) > 0 }
             })
             .collect()
+    }
+
+    #[test]
+    fn caps_bridge_the_lightest_gaps_and_the_first_of_equal_ones() {
+        let mut rng = SplitMix64::new(505);
+        let h = Histogram::new(1300, &[5.0, 0.0, 0.0, 0.5, 40.0, 1.0, 0.0, 9.0, 2.0]).unwrap();
+        for trial in 0..120 {
+            let ranges = random_ranges(&mut rng, 1 + trial % 40);
+            for density in [&Uniform as &dyn Density, &h] {
+                let weigh = |&k: &usize| {
+                    let (a, b) = (ranges[k - 1], ranges[k]);
+                    (gap(&a, &b, density), b.lower - a.upper, k)
+                };
+                let mut gaps: Vec<usize> = (1..ranges.len()).collect();
+                gaps.sort_by(|a, b| weigh(a).partial_cmp(&weigh(b)).unwrap());
+                for max in 1..=ranges.len() + 1 {
+                    let bridged = &gaps[..ranges.len().saturating_sub(max)];
+                    let mut expected = vec![ranges[0]];
+                    for (k, &r) in ranges.iter().enumerate().skip(1) {
+                        let r = if bridged.contains(&k) { join(expected.pop().unwrap(), r) } else { r };
+                        expected.push(r);
+                    }
+                    assert_eq!(coalesce_by(ranges.clone(), max, density), expected, "{ranges:?} in {max}");
+                }
+            }
+        }
     }
 
     #[test]

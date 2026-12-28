@@ -2,10 +2,13 @@
 
 use std::collections::BTreeSet;
 
-use super::m3::{corpus, random_query, target};
+use super::super::part::plan_eager;
+use super::m3::{cells, corpus, random_query, target};
 use super::m4::{extent_corpus, peano_corpus, records, satisfies, user};
+use crate::boxes::Nest;
+use crate::compose::ComposedCurve;
 use crate::testkit::{self, SplitMix64};
-use crate::{engine, Curve, OrdinalBox, PeanoCurve, Predicate};
+use crate::{engine, Curve, OrdinalBox, PeanoCurve, Predicate, RangeComputeHints};
 
 fn next_in(set: &BTreeSet<u64>, h: u64) -> Option<u64> {
     set.range(h..).next().copied()
@@ -99,7 +102,7 @@ fn extent_matchers_skip_no_match() {
 fn xz_matcher_and_empty_queries() {
     let xz = crate::XzCurve::new(2, 4).unwrap();
     let w = OrdinalBox::from_bounds(&[(3, 6), (9, 12)]).unwrap();
-    let ranges = xz.ranges(&w, Predicate::Intersects, &crate::RangeComputeHints::unbounded()).unwrap();
+    let ranges = xz.ranges(&w, Predicate::Intersects, &RangeComputeHints::unbounded()).unwrap();
     let m = xz.matcher(&w, Predicate::Intersects).unwrap();
     for h in 0..xz.size() as u64 {
         let expect = ranges.iter().find(|r| r.upper >= h).map(|r| r.lower.max(h));
@@ -112,10 +115,8 @@ fn xz_matcher_and_empty_queries() {
 
 #[test]
 fn lazy_splits_give_the_same_plans_as_eager_ones() {
-    use super::super::part::plan_eager;
-    use crate::RangeComputeHints;
     let mut rng = SplitMix64::new(907);
-    let mut all: Vec<(&str, crate::compose::ComposedCurve)> = corpus().into_iter().map(|(n, c, _)| (n, c)).collect();
+    let mut all: Vec<(&str, ComposedCurve)> = corpus().into_iter().map(|(n, c, _)| (n, c)).collect();
     all.extend(peano_corpus());
     all.extend(extent_corpus());
     for (name, c) in &all {
@@ -129,16 +130,80 @@ fn lazy_splits_give_the_same_plans_as_eager_ones() {
             ] {
                 let lazy = c.plan_with(&q, predicate, Some(&hints)).unwrap();
                 let eager = plan_eager(c, &q, predicate, &hints).unwrap();
-                assert_eq!(lazy, eager, "{name} {q:?}");
+                assert_eq!(engine::agreed(lazy), engine::agreed(eager), "{name} {q:?}");
             }
         }
     }
 }
 
+/// A random curve of curves over at most `left` dimensions. Their sizes are
+/// powers of two if `binary`.
+fn random_nest(rng: &mut SplitMix64, left: &mut u64, depth: u32, binary: bool) -> ComposedCurve {
+    let n = 1 + rng.below((*left).min(3));
+    *left -= n;
+    let components = (0..n)
+        .map(|k| {
+            if depth > 0 && rng.below(2) == 0 {
+                *left += 1;
+                return random_nest(rng, left, depth - 1, binary).into();
+            }
+            let sizes: &[u64] = if binary { &[2, 4, 8, 16] } else { &[2, 3, 4, 5, 7, 8, 9, 12, 27] };
+            cells(&format!("d{depth}{k}"), sizes[rng.below(sizes.len() as u64) as usize])
+        })
+        .collect();
+    match rng.below(3) {
+        0 => ComposedCurve::z_order(components),
+        1 => ComposedCurve::row_major(components),
+        _ => ComposedCurve::hilbert(components),
+    }
+    .unwrap()
+}
+
+#[test]
+fn nests_of_boxes_plan_as_states_do() {
+    let mut rng = SplitMix64::new(917);
+    let (mut nests, mut others) = (0, 0);
+    for trial in 0..120 {
+        let c = random_nest(&mut rng, &mut (4 + trial % 5 / 4), 3, trial % 2 == 0);
+        match Nest::of(&c) {
+            Some(nest) if nest.full.len() <= 4 => nests += 1,
+            _ => others += 1,
+        }
+        for budget in testkit::BUDGETS.into_iter().filter(|b| b.0.is_some() || c.size() <= 1 << 12) {
+            for hints in testkit::every_hint(c.size(), budget) {
+                let q = random_query(&mut rng, &c);
+                let ours = c.plan_with(&q, Predicate::Intersects, Some(&hints)).unwrap();
+                let heap = RangeComputeHints { max_splits: hints.max_splits.or(Some(u64::MAX)), ..hints.clone() };
+                let states = plan_eager(&c, &q, Predicate::Intersects, &heap).unwrap();
+                // On a heap, they make no difference at all.
+                let same = if hints.max_splits.is_some() || hints.priority == crate::Priority::WastePerRange {
+                    ours == states
+                } else {
+                    engine::agreed(ours) == engine::agreed(states)
+                };
+                assert!(same, "{c:?} {q:?} {hints:?}");
+            }
+        }
+    }
+    assert!(nests > 60 && others > 5, "{nests} nests of boxes and {others} other curves");
+}
+
+#[test]
+fn a_nest_holds_up_to_four_curves_that_turn() {
+    let around = |c: ComposedCurve| ComposedCurve::hilbert(vec![c.into()]).unwrap();
+    let mut c = ComposedCurve::hilbert(vec![cells("x", 16), cells("y", 8)]).unwrap();
+    let q = [(2.25, 9.75), (1.25, 6.75)];
+    let plan = c.plan(&q, None).unwrap();
+    for turning in 1..=6 {
+        assert_eq!(Nest::of(&c).is_some(), turning <= 4);
+        assert_eq!(engine::agreed(c.plan(&q, None).unwrap()), engine::agreed(plan.clone()));
+        c = around(c);
+    }
+}
+
 #[test]
 fn clamped_records_are_never_certified() {
-    use crate::compose::ComposedCurve;
-    use crate::{Dimension, RangeComputeHints};
+    use crate::Dimension;
     let c = ComposedCurve::z_order(vec![
         Dimension::with_cells("t", 0.0, 8.0, 8).unwrap().into(),
         Dimension::with_cells("x", 0.0, 8.0, 8).unwrap().into(),
@@ -161,7 +226,7 @@ fn clamped_records_are_never_certified() {
 
 #[test]
 fn clamped_xz_boxes_are_never_certified() {
-    use crate::{RangeComputeHints, XZ2};
+    use crate::XZ2;
     let xz = XZ2::new(4, (0.0, 16.0), (0.0, 16.0)).unwrap();
     let boxes = [[-3.0, 2.0, 1.0, 3.0], [14.5, 14.5, 40.0, 15.0], [-9.0, -9.0, 99.0, 99.0], [15.5, 0.5, 30.0, 0.7]];
     let windows = [[0.0, 0.0, 16.0, 16.0], [0.0, 0.0, 8.0, 8.0], [8.0, 0.0, 16.0, 16.0]];
@@ -184,7 +249,7 @@ fn clamped_xz_boxes_are_never_certified() {
 
 #[test]
 fn several_boxes_plan_as_their_union() {
-    use crate::{Containment, RangeComputeHints};
+    use crate::Containment;
     let mut rng = SplitMix64::new(911);
     for (name, c, exact) in corpus() {
         for _ in 0..8 {
@@ -224,7 +289,7 @@ fn raw_curves_plan_several_boxes() {
         OrdinalBox::from_bounds(&[(30, 31), (30, 31)]).unwrap(),
     ];
     let union: BTreeSet<u64> = (0..1024).filter(|&h| boxes.iter().any(|b| b.contains(&z.invert(h).unwrap()))).collect();
-    let plan = engine::plan_many(&z, &boxes, &crate::RangeComputeHints::unbounded()).unwrap();
+    let plan = engine::plan_many(&z, &boxes, &RangeComputeHints::unbounded()).unwrap();
     let covered: BTreeSet<u64> = plan.ranges.iter().flat_map(|r| r.lower..=r.upper).collect();
     assert_eq!(covered, union);
     assert!(plan.ranges.iter().all(|r| r.contained));
@@ -237,7 +302,7 @@ fn raw_curves_plan_several_boxes() {
 
 #[test]
 fn lookahead_priority_is_sound_and_exact() {
-    use crate::{Containment, Priority, RangeComputeHints};
+    use crate::{Containment, Priority};
     let mut rng = SplitMix64::new(913);
     for (name, c, exact) in corpus() {
         for _ in 0..10 {
@@ -284,7 +349,6 @@ fn matchers_answer_in_any_order_with_bounded_memory() {
 
 #[test]
 fn long_scans_keep_matcher_memory_flat() {
-    use crate::compose::ComposedCurve;
     use crate::Dimension;
     let c = ComposedCurve::z_order(vec![
         Dimension::new("t", 0.0, 1.0, 12).unwrap().into(),

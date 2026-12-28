@@ -39,6 +39,7 @@
 #![warn(missing_docs)]
 
 mod bits;
+mod boxes;
 pub mod compose;
 mod curve;
 mod density;

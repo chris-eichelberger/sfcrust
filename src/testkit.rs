@@ -1,6 +1,8 @@
 //! Shared test support: a deterministic PRNG and brute-force oracles.
 
-use crate::{Curve, IndexRange, OrdinalBox};
+use std::sync::Arc;
+
+use crate::{Curve, Histogram, IndexRange, OrdinalBox, Priority, RangeComputeHints};
 
 /// Curve shapes small enough to enumerate exhaustively.
 pub(crate) const SHAPES: &[&[u32]] = &[
@@ -16,6 +18,36 @@ pub(crate) const SHAPES: &[&[u32]] = &[
     &[2, 2, 2, 2],
     &[3, 3, 3],
 ];
+
+/// Budgets and refine factors, tight ones included.
+pub(crate) const BUDGETS: [(Option<usize>, u32); 9] = [
+    (None, 4),
+    (Some(0), 0),
+    (Some(1), 1),
+    (Some(1), 4),
+    (Some(3), 1),
+    (Some(3), 2),
+    (Some(8), 4),
+    (Some(100), 1),
+    (Some(64), 4),
+];
+
+/// Hints of every kind with one budget, for an index of `size` values.
+pub(crate) fn every_hint(size: u128, (max_ranges, refine_factor): (Option<usize>, u32)) -> Vec<RangeComputeHints> {
+    let h = RangeComputeHints { max_ranges, refine_factor, ..RangeComputeHints::unbounded() };
+    // More than 2^32 records, so that keys with fractions take over 64 bits.
+    let density = Histogram::new(size, &[3.0, 0.0, 7e10, 0.5, 2e9]).unwrap();
+    vec![
+        h.clone(),
+        h.clone().with_priority(Priority::BreadthFirst),
+        h.clone().with_priority(Priority::WastePerRange),
+        h.clone().with_precision(6),
+        h.clone().with_max_splits(25),
+        h.clone().with_cost(6.0, 1.0),
+        h.clone().with_cost(3.0, 1.0).with_filter_price(1.0),
+        h.with_density(Arc::new(density)),
+    ]
+}
 
 /// SplitMix64: tiny, fast, deterministic.
 pub(crate) struct SplitMix64(u64);

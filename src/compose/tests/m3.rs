@@ -5,6 +5,7 @@ use std::collections::HashSet;
 
 use super::super::part::{self, Ctx, State};
 use crate::compose::{Component, ComposedCurve, DiagnosticKind};
+use crate::engine::agreed;
 use crate::testkit::SplitMix64;
 use crate::{Curve, CurveFamily, Dimension, IndexRange, OrdinalBox, RangeComputeHints, Result, SfcError, ZCurve};
 
@@ -265,7 +266,7 @@ fn oracle_and_aligned_plans_agree() {
                 let q = random_query(&mut rng, &c);
                 let aligned = c.plan(&q, Some(&hints)).unwrap();
                 let oracle = part::plan_forcing_oracle(&c, &q, &hints).unwrap();
-                assert_eq!(aligned, oracle, "{name}: forcing the oracle changed the plan");
+                assert_eq!(agreed(aligned), agreed(oracle), "{name}: forcing the oracle changed the plan");
             }
         }
     }

@@ -27,6 +27,10 @@ impl BitSchedule {
         &self.precisions
     }
 
+    pub(crate) fn steps(&self) -> &[(usize, u32)] {
+        &self.steps
+    }
+
     pub(crate) fn index(&self, point: &[u64]) -> u64 {
         self.steps.iter().fold(0, |h, &(j, b)| (h << 1) | ((point[j] >> b) & 1))
     }
@@ -159,6 +163,10 @@ macro_rules! impl_scheduled_curve {
 
             fn section(&self, node: &$crate::tree::Node) -> Option<$crate::tree::Section> {
                 self.schedule.tree_section(node)
+            }
+
+            fn shortcut(&self) -> Option<$crate::boxes::Shortcut<'_>> {
+                Some($crate::boxes::Shortcut($crate::boxes::Steps::Bits(self.schedule.steps())))
             }
         }
     };

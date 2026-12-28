@@ -41,6 +41,7 @@ use crate::error::{Result, SfcError};
 use crate::range::{IndexRange, RangeComputeHints};
 use crate::scratch::with_list;
 use crate::{PeanoCurve, Predicate};
+pub(crate) use runs::span_split;
 
 /// One input of a composed curve.
 #[derive(Debug)]
@@ -184,10 +185,10 @@ pub(crate) enum Schedule {
 impl Schedule {
     /// The slot to split next, from the slots that still can: the longest run
     /// for Z-order (ties to the last), the first for row-major.
-    pub(crate) fn pick(self, mut open: impl Iterator<Item = (usize, u128)>) -> Option<(usize, u128)> {
+    pub(crate) fn pick<L: PartialOrd>(self, mut open: impl Iterator<Item = (usize, L)>) -> Option<(usize, L)> {
         match self {
-            Self::Interleave => open.fold(None, |best: Option<(usize, u128)>, (j, len)| match best {
-                Some((_, longest)) if longest > len => best,
+            Self::Interleave => open.fold(None, |best: Option<(usize, L)>, (j, len)| match best {
+                Some((i, longest)) if longest > len => Some((i, longest)),
                 _ => Some((j, len)),
             }),
             Self::Concat => open.next(),

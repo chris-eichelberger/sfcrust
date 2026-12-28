@@ -14,7 +14,7 @@ use crate::xz::XzCurve;
 /// How many parts a plain span of `len` values splits into, and the length of
 /// each but the last, which takes the rest: thirds when the length is a power
 /// of three, otherwise balanced halves with the smaller share first.
-pub(super) fn span_split(len: u128) -> (u128, u128) {
+pub(crate) fn span_split(len: u128) -> (u128, u128) {
     if super::is_power_of(len, 3) {
         (3, len / 3)
     } else {

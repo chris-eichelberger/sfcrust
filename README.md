@@ -632,10 +632,10 @@ analyze a layout before any data is written, unless it holds a `runnerup`.
 
 | Situation | Setting | What it did |
 |---|---|---|
-| Records in memory | `with_max_ranges(4)` to `(16)`, and `with_refine_factor(1)` | Each range takes about 6 µs to plan, more than it saves past 16. The refine factor cut planning to under a third, for 3–7% more reads |
+| Records in memory | `with_max_ranges(4)` to `(16)`, and `with_refine_factor(1)` | Each range takes about 1 µs to plan, more than it saves past 16. The refine factor cut planning to under a third, for 3–7% more reads |
 | Seeks are expensive: disks, remote and object stores | `with_cost(s, 1.0)` and `with_density(…)`, where `s` is the number of records you could read in the time of one seek | Beat the best fixed limit by 4–18%, whether a seek cost 30, 1,000 or 30,000 records |
 | The store can seek during a scan: embedded B-trees, LSM iterators | a `matcher`, not a plan | On a region and month, reads of a 1,024-range plan with a ninth of the seeks |
-| Filters are expensive: polygon tests, decoding | `with_filter_price` | 92% of a map window's matches skipped the filter, up from none. Planning took twice as long |
+| Filters are expensive: polygon tests, decoding | `with_filter_price` | 92% of a map window's matches skipped the filter, up from none. Planning took four times as long |
 | Clustered or correlated data | `with_density`, one bucket per 60 or so records | 1.9 down to 1.6 on a region and month; 16.7 down to 1.9 on correlated columns |
 | Planning time must be bounded | `with_max_splits` | |
 | Each bin is its own table or file | one plan per bin | The range limit then applies to each bin, not to all of them |
