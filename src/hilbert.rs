@@ -8,6 +8,9 @@
 //! the active bits of each level's Gray-code position, so the index is dense
 //! in `0..2^sum(precisions)` and keeps the order of the full Hilbert curve on
 //! the bounding hypercube.
+//!
+//! For up to four dimensions, the steps from one level to the next are looked
+//! up in tables, which hold what the functions of [`Frame`] return.
 
 use crate::bits::{gray, gray_inverse, low_mask, rotl, rotr, shl, shr, trailing_set_bits};
 use crate::curve::{check_index, check_len, check_point, validate_precisions, Curve, CurveFamily, OrdinalBox};
@@ -15,6 +18,8 @@ use crate::error::Result;
 use crate::planner::{self, Corner, Decompose, Node};
 use crate::range::{IndexRange, RangeComputeHints};
 use crate::tree::{self, IndexTree, Region, Section};
+use std::fmt;
+use std::sync::OnceLock;
 
 /// A compact Hilbert curve with per-dimension precision.
 ///
@@ -22,12 +27,34 @@ use crate::tree::{self, IndexTree, Region, Section};
 /// indices are neighboring cells. With unequal precisions it keeps the order
 /// of the Hilbert curve on the enclosing hypercube, but may jump between
 /// consecutive indices.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct CompactHilbertCurve {
     precisions: Vec<u32>,
     total: u32,
     /// `active[level]` has bit `j` set when dimension `j` has a bit at `level`.
     active: Vec<u64>,
+    /// The table for each level, or none at all if there are too many
+    /// dimensions for tables. They follow from the other fields, so they are
+    /// left out when curves are compared or printed.
+    turns: Vec<&'static Turns>,
+}
+
+impl PartialEq for CompactHilbertCurve {
+    fn eq(&self, other: &Self) -> bool {
+        self.precisions == other.precisions
+    }
+}
+
+impl Eq for CompactHilbertCurve {}
+
+impl fmt::Debug for CompactHilbertCurve {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CompactHilbertCurve")
+            .field("precisions", &self.precisions)
+            .field("total", &self.total)
+            .field("active", &self.active)
+            .finish()
+    }
 }
 
 /// Orientation of the current sub-hypercube.
@@ -59,6 +86,79 @@ impl Frame {
             entry: self.entry ^ rotl(entry_point(w), self.direction + 1, n),
             direction: (self.direction + intra_direction(w, n) + 1) % n,
         }
+    }
+
+    /// Active mask in local orientation, and the local code bits that inactive
+    /// dimensions are pinned to.
+    #[inline]
+    fn local_masks(self, active: u64, n: u32) -> (u64, u64) {
+        let mask = rotr(active, self.direction + 1, n);
+        let fixed = rotr(self.entry, self.direction + 1, n) & !mask & low_mask(n);
+        (mask, fixed)
+    }
+
+    /// The rank and the frame of the child with these coordinate bits.
+    #[inline]
+    fn child_with(self, bits: u64, active: u64, n: u32) -> (u64, Self) {
+        let (mask, _) = self.local_masks(active, n);
+        let w = gray_inverse(self.to_local(bits, n));
+        (rank(mask, w, n), self.descend(w, n))
+    }
+
+    /// The coordinate bits and the frame of the child of this rank.
+    #[inline]
+    fn child_at(self, rank: u64, active: u64, n: u32) -> (u64, Self) {
+        let (mask, fixed) = self.local_masks(active, n);
+        let (w, g) = unrank(mask, fixed, rank, n);
+        (self.to_global(g, n), self.descend(w, n))
+    }
+}
+
+/// The children of a cell in every frame, for one set of active dimensions.
+///
+/// Nothing else about a curve or a level matters to them. So each table is
+/// made once, for the first curve that needs it, and later curves share it.
+struct Turns {
+    /// How many dimensions are active.
+    active: u32,
+    /// By frame and coordinate bits: the child's rank and frame.
+    ranks: [(u8, u8); Turns::SIZE],
+    /// By frame and rank: the child's coordinate bits and frame.
+    bits: [(u8, u8); Turns::SIZE],
+}
+
+impl Turns {
+    /// The most dimensions there are tables for.
+    const MOST: u32 = 4;
+
+    /// Two bits for a frame's direction, four for its entry corner, and four
+    /// for a child.
+    const SIZE: usize = 1 << 10;
+
+    /// The table for `n` dimensions, up to [`MOST`](Self::MOST).
+    fn of(n: u32, active: u64) -> &'static Self {
+        // Only a constant can be repeated to fill the array.
+        #[allow(clippy::declare_interior_mutable_const)]
+        const EMPTY: OnceLock<Box<Turns>> = OnceLock::new();
+        static TABLES: [OnceLock<Box<Turns>>; 2 << Turns::MOST] = [EMPTY; 2 << Turns::MOST];
+        TABLES[(1 << n | active) as usize].get_or_init(|| Box::new(Self::new(n, active)))
+    }
+
+    fn new(n: u32, active: u64) -> Self {
+        let mut turns = Self { active: active.count_ones(), ranks: [(0, 0); Self::SIZE], bits: [(0, 0); Self::SIZE] };
+        let number = |frame: Frame| u64::from(frame.direction) << n | frame.entry;
+        for frame in (0..n).flat_map(|direction| (0..1 << n).map(move |entry| Frame { entry, direction })) {
+            for child in 0..1 << n {
+                let at = (number(frame) << n | child) as usize;
+                let (rank, below) = frame.child_with(child, active, n);
+                turns.ranks[at] = (rank as u8, number(below) as u8);
+                if child <= low_mask(turns.active) {
+                    let (bits, below) = frame.child_at(child, active, n);
+                    turns.bits[at] = (bits as u8, number(below) as u8);
+                }
+            }
+        }
+        turns
     }
 }
 
@@ -121,7 +221,11 @@ impl CompactHilbertCurve {
         let active = (0..levels)
             .map(|level| p.iter().enumerate().filter(|&(_, &m)| m > level).fold(0, |acc, (j, _)| acc | (1 << j)))
             .collect();
-        Ok(Self { total: p.iter().sum(), precisions: p, active })
+        let mut curve = Self { total: p.iter().sum(), precisions: p, active, turns: Vec::new() };
+        if curve.n() <= Turns::MOST {
+            curve.turns = curve.active.iter().map(|&active| Turns::of(curve.n(), active)).collect();
+        }
+        Ok(curve)
     }
 
     fn n(&self) -> u32 {
@@ -136,63 +240,79 @@ impl CompactHilbertCurve {
     /// dimensions are pinned to.
     #[inline]
     fn local_masks(&self, n: u32, level: u32, frame: Frame) -> (u64, u64) {
-        let mask = rotr(self.active[level as usize], frame.direction + 1, n);
-        let fixed = rotr(frame.entry, frame.direction + 1, n) & !mask & low_mask(n);
-        (mask, fixed)
+        frame.local_masks(self.active[level as usize], n)
     }
 
     /// Index of a point whose ordinals are in range.
-    ///
-    /// Frames turn modulo the number of dimensions. The walk is the same for
-    /// any number, but compiled for a known one it needs no divisions, and
-    /// takes about half the time.
     pub(crate) fn encode(&self, point: &[u64]) -> u64 {
         match self.n() {
-            2 => self.encode_in(2, point),
-            3 => self.encode_in(3, point),
-            n => self.encode_in(n, point),
+            1 => self.encode_by_table::<1>(point),
+            2 => self.encode_by_table::<2>(point),
+            3 => self.encode_by_table::<3>(point),
+            4 => self.encode_by_table::<4>(point),
+            _ => self.encode_by_bits(point),
         }
     }
 
-    /// The point at an index in range, into `point`, which holds zeros. See
-    /// [`encode`](Self::encode).
+    /// The point at an index in range, into `point`, which holds zeros.
     pub(crate) fn decode(&self, index: u64, point: &mut [u64]) {
         match self.n() {
-            2 => self.decode_in(2, index, point),
-            3 => self.decode_in(3, index, point),
-            n => self.decode_in(n, index, point),
+            1 => self.decode_by_table::<1>(index, point),
+            2 => self.decode_by_table::<2>(index, point),
+            3 => self.decode_by_table::<3>(index, point),
+            4 => self.decode_by_table::<4>(index, point),
+            _ => self.decode_by_bits(index, point),
         }
     }
 
-    #[inline(always)]
-    fn encode_in(&self, n: u32, point: &[u64]) -> u64 {
-        let mut frame = Frame::ORIGIN;
-        let mut h = 0u64;
-        for level in (0..self.levels()).rev() {
-            let (mask, _) = self.local_masks(n, level, frame);
-            let bits = point.iter().enumerate().fold(0u64, |acc, (j, &v)| acc | (((v >> level) & 1) << j));
-            let w = gray_inverse(frame.to_local(bits, n));
-            h = shl(h, mask.count_ones()) | rank(mask, w, n);
-            frame = frame.descend(w, n);
+    fn encode_by_table<const N: usize>(&self, point: &[u64]) -> u64 {
+        let point: &[u64; N] = point.try_into().expect("an ordinal for each dimension");
+        let (mut frame, mut h) = (0, 0);
+        for (level, turns) in self.turns.iter().enumerate().rev() {
+            let bits = point.iter().rev().fold(0, |acc, &v| acc << 1 | (v >> level) as usize & 1);
+            let (rank, below) = turns.ranks[(frame << N | bits) % Turns::SIZE];
+            h = h << turns.active | u64::from(rank);
+            frame = usize::from(below);
         }
         h
     }
 
-    #[inline(always)]
-    fn decode_in(&self, n: u32, index: u64, point: &mut [u64]) {
-        let mut frame = Frame::ORIGIN;
-        let mut remaining = self.total;
-        for level in (0..self.levels()).rev() {
-            let (mask, fixed) = self.local_masks(n, level, frame);
-            let k = mask.count_ones();
-            remaining -= k;
-            let r = shr(index, remaining) & low_mask(k);
-            let (w, g) = unrank(mask, fixed, r, n);
-            let bits = frame.to_global(g, n);
+    fn decode_by_table<const N: usize>(&self, index: u64, point: &mut [u64]) {
+        let mut found = [0; N];
+        let (mut frame, mut remaining) = (0, self.total);
+        for turns in self.turns.iter().rev() {
+            remaining -= turns.active;
+            let rank = (index >> remaining) as usize & ((1 << turns.active) - 1);
+            let (bits, below) = turns.bits[(frame << N | rank) % Turns::SIZE];
+            for (j, v) in found.iter_mut().enumerate() {
+                *v = *v << 1 | u64::from(bits >> j & 1);
+            }
+            frame = usize::from(below);
+        }
+        point.copy_from_slice(&found);
+    }
+
+    fn encode_by_bits(&self, point: &[u64]) -> u64 {
+        let (mut frame, mut h) = (Frame::ORIGIN, 0);
+        for (level, &active) in self.active.iter().enumerate().rev() {
+            let bits = point.iter().enumerate().fold(0, |acc, (j, &v)| acc | ((v >> level) & 1) << j);
+            let (rank, below) = frame.child_with(bits, active, self.n());
+            h = shl(h, active.count_ones()) | rank;
+            frame = below;
+        }
+        h
+    }
+
+    fn decode_by_bits(&self, index: u64, point: &mut [u64]) {
+        let (mut frame, mut remaining) = (Frame::ORIGIN, self.total);
+        for (level, &active) in self.active.iter().enumerate().rev() {
+            remaining -= active.count_ones();
+            let rank = shr(index, remaining) & low_mask(active.count_ones());
+            let (bits, below) = frame.child_at(rank, active, self.n());
             for (j, p) in point.iter_mut().enumerate() {
                 *p |= ((bits >> j) & 1) << level;
             }
-            frame = frame.descend(w, n);
+            frame = below;
         }
     }
 }
@@ -499,22 +619,53 @@ mod tests {
         }
     }
 
+    fn assert_table_agrees_with_bits(c: &CompactHilbertCurve, p: &[u64]) {
+        let h = c.encode_by_bits(p);
+        assert_eq!(c.encode(p), h, "{c:?}: {p:?}");
+        let (mut by_table, mut by_bits) = (vec![0; p.len()], vec![0; p.len()]);
+        c.decode(h, &mut by_table);
+        c.decode_by_bits(h, &mut by_bits);
+        assert_eq!((&by_table[..], &by_bits[..]), (p, p), "{c:?}: {h}");
+    }
+
+    /// Sizes of one to three bits, in every combination, give every set of
+    /// active dimensions.
     #[test]
-    fn known_sizes_give_the_general_answer() {
-        let mut rng = SplitMix64::new(43);
-        for shape in [&[1u32, 1][..], &[7, 3], &[16, 16], &[32, 32], &[4, 9, 2], &[21, 21, 21]] {
-            let c = CompactHilbertCurve::new(shape).unwrap();
-            let n = std::hint::black_box(c.n());
-            for _ in 0..300 {
-                let p: Vec<u64> = shape.iter().map(|&m| rng.next_u64() & low_mask(m)).collect();
-                let h = c.encode_in(n, &p);
-                assert_eq!(c.encode(&p), h);
-                let (mut known, mut general) = (vec![0; shape.len()], vec![0; shape.len()]);
-                c.decode(h, &mut known);
-                c.decode_in(n, h, &mut general);
-                assert_eq!((&known, &general), (&p, &p));
+    fn tables_agree_with_bits_on_every_cell_of_small_curves() {
+        for n in 1..=Turns::MOST {
+            for shape in 0..3u32.pow(n) {
+                let shape: Vec<u32> = (0..n).map(|j| 1 + shape / 3u32.pow(j) % 3).collect();
+                let c = CompactHilbertCurve::new(&shape).unwrap();
+                assert_eq!(c.turns.len(), c.active.len());
+                testkit::all_points(&shape).iter().for_each(|p| assert_table_agrees_with_bits(&c, p));
             }
         }
+    }
+
+    #[test]
+    fn tables_agree_with_bits_on_large_curves() {
+        let mut rng = SplitMix64::new(43);
+        let shapes: [&[u32]; 11] = [
+            &[64], &[16, 16], &[32, 32], &[7, 40], &[63, 1], &[21, 21, 21], &[22, 21, 21], &[4, 9, 2],
+            &[16, 16, 16, 16], &[15, 15, 15, 15], &[3, 20, 31, 9],
+        ];
+        for shape in shapes {
+            let c = CompactHilbertCurve::new(shape).unwrap();
+            for _ in 0..2000 {
+                let p: Vec<u64> = shape.iter().map(|&m| rng.next_u64() & low_mask(m)).collect();
+                assert_table_agrees_with_bits(&c, &p);
+            }
+        }
+    }
+
+    #[test]
+    fn curves_share_tables_and_neither_print_nor_compare_them() {
+        let a = CompactHilbertCurve::new(&[3, 5]).unwrap();
+        let b = CompactHilbertCurve::new(&[7, 9]).unwrap();
+        assert!(std::ptr::eq(a.turns[2], b.turns[6]) && std::ptr::eq(a.turns[4], b.turns[7]));
+        assert!(!std::ptr::eq(a.turns[2], a.turns[3]));
+        assert!(a == CompactHilbertCurve::new(&[3, 5]).unwrap() && a != b);
+        assert_eq!(format!("{a:?}"), "CompactHilbertCurve { precisions: [3, 5], total: 8, active: [3, 3, 3, 2, 2] }");
     }
 
     #[test]
