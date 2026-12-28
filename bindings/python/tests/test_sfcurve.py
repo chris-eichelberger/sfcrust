@@ -70,6 +70,12 @@ class CurveTest(unittest.TestCase):
             within = c.ranges([(1.0, 2.0), (4.0, 6.0), (3.5, 3.6)], predicate=sfcurve.WITHIN, max_ranges=None)
             self.assertFalse(any(r.lower <= track <= r.upper and r.contained for r in within))
             self.assertIn("BoundingRegions", {d.kind for d in c.diagnostics})
+        with Curve("r(xz(x:0:16:16, y:0:16:16, z:0:16:16, t:0:16:16))") as c:
+            flight = c.index_extent([(1.0, 2.5), (4.0, 5.0), (0.0, 1.5), (7.0, 9.0)])
+            for box, found in [([(2.0, 3.0), (4.5, 4.6), (1.0, 8.0), (8.0, 8.1)], True),
+                               ([(2.0, 3.0), (4.5, 4.6), (1.0, 8.0), (14.0, 15.0)], False)]:
+                hits = c.ranges(box, max_ranges=None)
+                self.assertEqual(any(r.lower <= flight <= r.upper for r in hits), found)
 
     def test_tilings(self):
         for system, levels, corners in [("hexagon", 3, 6), ("gosper", 3, 6), ("twindragon", 8, 4),

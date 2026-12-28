@@ -1,17 +1,19 @@
 //! XZ-ordering (Böhm, Klump and Kriegel, 1999): a curve over boxes rather
 //! than points.
 //!
-//! The space is divided by a quadtree (an octree in 3-D) of `resolution`
-//! levels. Each element is a cell enlarged to twice its side toward the upper
-//! corner, so enlarged elements of one level overlap. A box is stored in the
-//! deepest element whose cell holds its lower corner and whose enlargement
-//! holds the whole box. Elements are numbered in preorder: an element, then
+//! The space is divided by a tree of `resolution` levels that halves every
+//! dimension at once: a quadtree in 2-D, an octree in 3-D, and `2^d` children
+//! per cell in `d` dimensions. Each element is a cell enlarged to twice its
+//! side toward the upper corner, so enlarged elements of one level overlap. A
+//! box is stored in the deepest element whose cell holds its lower corner and
+//! whose enlargement holds the whole box. Elements are numbered in preorder: an element, then
 //! the subtrees of its children in Z order, the first dimension most
 //! significant.
 //!
 //! [`XzCurve`] works on ordinal boxes over `2^resolution` cells per
 //! dimension. [`XZ2`] and [`XZ3`] map user-space boxes onto it, with
-//! SFCurve-style signatures.
+//! SFCurve-style signatures. An [`Extent`](crate::compose::Extent) in a
+//! composition does so for up to [`XzCurve::MAX_DIMS`] dimensions.
 
 use crate::curve::OrdinalBox;
 use crate::dimension::Dimension;
@@ -43,8 +45,9 @@ pub struct XzCurve {
 const SELF: u64 = 1 << 32;
 
 impl XzCurve {
-    /// Most dimensions supported.
-    pub const MAX_DIMS: usize = 3;
+    /// Most dimensions supported. The index would have room for more, but a
+    /// planner's step into an element looks at `2^dims` children.
+    pub const MAX_DIMS: usize = 8;
 
     /// Creates a curve. The element count, `(2^(d(g+1)) - 1) / (2^d - 1)`,
     /// must fit in 64 bits.
@@ -70,7 +73,7 @@ impl XzCurve {
         self.dims
     }
 
-    /// Quadtree levels below the root.
+    /// Tree levels below the root.
     pub fn resolution(&self) -> u32 {
         self.resolution
     }
@@ -134,6 +137,14 @@ impl XzCurve {
         Ok(code as u64)
     }
 
+    /// The bits of a node's second state word that hold dimension `j`'s cell
+    /// start here. Each dimension takes `resolution` bits, and all of them fit:
+    /// there are `2^(dims * resolution)` elements on the last level alone, and
+    /// the count of all elements fits in 64 bits.
+    fn field(&self, j: usize) -> u32 {
+        j as u32 * self.resolution
+    }
+
     /// The element at `index`: its level and its cell at that level.
     pub fn element(&self, index: u64) -> Result<(u32, Vec<u64>)> {
         let (level, cell) = self.locate(index)?;
@@ -188,9 +199,14 @@ impl XzCurve {
         Region::Bound { anchor, extent }
     }
 
-    fn node_cell(&self, node: &Node) -> (u32, bool, Vec<u64>) {
-        let level = (node.state[0] & 0xff) as u32;
-        (level, node.state[0] & SELF != 0, node.state[1..=self.dims].to_vec())
+    /// A node's level, whether it is an element without its subtree, and its
+    /// cell, with more dimensions than needed.
+    fn node_cell(&self, node: &Node) -> (u32, bool, [u64; Self::MAX_DIMS]) {
+        let mut cell = [0; Self::MAX_DIMS];
+        for (j, c) in cell[..self.dims].iter_mut().enumerate() {
+            *c = (node.state[1] >> self.field(j)) & (self.cells() - 1);
+        }
+        ((node.state[0] & 0xff) as u32, node.state[0] & SELF != 0, cell)
     }
 
     /// Lower and upper bounds on the elements of `node` that can hold a
@@ -206,6 +222,7 @@ impl XzCurve {
         predicate: Predicate,
     ) -> (u128, u128) {
         let (level, alone, cell) = self.node_cell(node);
+        let cell = &cell[..self.dims];
         let deepest = if alone { level } else { self.resolution };
         let (mut lower, mut upper) = (0u128, 0u128);
         for k in level..=deepest {
@@ -307,14 +324,15 @@ impl IndexTree for XzCurve {
         XzCurve::size(self)
     }
 
-    /// State: `[level | SELF flag, cell per dimension]`. A node is an
-    /// element's subtree, or the element alone.
+    /// State: `[level | SELF flag, cell, 0, 0]`, where the cell's ordinals
+    /// share a word, `resolution` bits each. A node is an element's subtree, or
+    /// the element alone.
     fn root(&self) -> Node {
         Node { lo: 0, hi: (XzCurve::size(self) - 1) as u64, state: [0; 4] }
     }
 
     fn children(&self, node: &Node, out: &mut Vec<Node>) {
-        let (level, alone, cell) = self.node_cell(node);
+        let (level, alone, _) = self.node_cell(node);
         if alone || level == self.resolution {
             return;
         }
@@ -323,10 +341,12 @@ impl IndexTree for XzCurve {
         out.push(Node { lo: node.lo, hi: node.lo, state });
         let below = self.subtree[(self.resolution - level) as usize];
         for q in 0..self.fanout() {
-            let mut state = [u64::from(level + 1), 0, 0, 0];
-            for (j, &c) in cell.iter().enumerate() {
-                state[1 + j] = (c << 1) | ((q >> (self.dims - 1 - j)) & 1);
-            }
+            // Doubles every ordinal at once. None leaves its bits, since this
+            // level is above the last.
+            let cell = (0..self.dims).fold(node.state[1] << 1, |cell, j| {
+                cell | ((q >> (self.dims - 1 - j)) & 1) << self.field(j)
+            });
+            let state = [u64::from(level + 1), cell, 0, 0];
             let lo = u128::from(node.lo) + 1 + u128::from(q) * below;
             out.push(Node { lo: lo as u64, hi: (lo + below - 1) as u64, state });
         }
@@ -334,7 +354,7 @@ impl IndexTree for XzCurve {
 
     fn region(&self, node: &Node) -> Region {
         let (level, _, cell) = self.node_cell(node);
-        self.region_of(level, &cell)
+        self.region_of(level, &cell[..self.dims])
     }
 }
 
@@ -533,13 +553,17 @@ mod tests {
     #[test]
     fn construction_limits() {
         assert!(XzCurve::new(0, 4).is_err());
-        assert!(XzCurve::new(4, 4).is_err());
+        assert!(XzCurve::new(XzCurve::MAX_DIMS + 1, 1).is_err());
         assert!(XzCurve::new(2, 0).is_err());
         assert!(XzCurve::new(2, 31).is_ok());
         assert!(XzCurve::new(2, 32).is_err());
         assert!(XzCurve::new(3, 21).is_ok());
         assert!(XzCurve::new(3, 22).is_err());
         assert!(XzCurve::new(1, 63).is_ok());
+        for (dims, most) in [(4, 15), (5, 12), (6, 10), (7, 9), (8, 7)] {
+            assert!(XzCurve::new(dims, most).is_ok());
+            assert!(XzCurve::new(dims, most + 1).is_err());
+        }
         assert_eq!(XzCurve::new(2, 3).unwrap().size(), 1 + 4 + 16 + 64);
     }
 
@@ -561,7 +585,7 @@ mod tests {
 
     #[test]
     fn stored_boxes_lie_in_their_elements_bounds() {
-        for (dims, g) in [(1, 4), (2, 3), (3, 2)] {
+        for (dims, g) in [(1, 4), (2, 3), (3, 2), (4, 2), (5, 1), (8, 1)] {
             let c = XzCurve::new(dims, g).unwrap();
             for b in all_boxes(dims, c.cells()) {
                 let index = c.index(&b).unwrap();
@@ -585,35 +609,76 @@ mod tests {
 
     #[test]
     fn tree_partitions_runs_and_regions_nest() {
-        let c = XzCurve::new(2, 3).unwrap();
-        let mut stack = vec![IndexTree::root(&c)];
-        let mut kids = Vec::new();
-        let mut leaves = 0u128;
-        while let Some(node) = stack.pop() {
-            kids.clear();
-            c.children(&node, &mut kids);
-            if kids.is_empty() {
-                assert!(node.is_leaf());
-                leaves += 1;
-                continue;
+        for (dims, g) in [(1, 5), (2, 3), (3, 2), (4, 2), (5, 2), (8, 1)] {
+            let c = XzCurve::new(dims, g).unwrap();
+            let mut stack = vec![IndexTree::root(&c)];
+            let mut kids = Vec::new();
+            let mut leaves = 0u128;
+            while let Some(node) = stack.pop() {
+                // The first element of every run is the one the node stands for.
+                assert_eq!(c.region(&node), c.bounds(node.lo).unwrap());
+                kids.clear();
+                c.children(&node, &mut kids);
+                if kids.is_empty() {
+                    assert!(node.is_leaf());
+                    leaves += 1;
+                    continue;
+                }
+                assert_eq!(kids.first().unwrap().lo, node.lo);
+                assert_eq!(kids.last().unwrap().hi, node.hi);
+                assert!(kids.windows(2).all(|w| w[0].hi + 1 == w[1].lo));
+                let Region::Bound { extent: outer, .. } = c.region(&node) else { panic!() };
+                for k in &kids {
+                    let Region::Bound { extent: inner, .. } = c.region(k) else { panic!() };
+                    assert!(inner.iter().zip(&outer).all(|(i, o)| o.0 <= i.0 && i.1 <= o.1));
+                }
+                stack.extend(kids.iter().copied());
             }
-            assert_eq!(kids.first().unwrap().lo, node.lo);
-            assert_eq!(kids.last().unwrap().hi, node.hi);
-            assert!(kids.windows(2).all(|w| w[0].hi + 1 == w[1].lo));
-            let Region::Bound { extent: outer, .. } = c.region(&node) else { panic!() };
-            for k in &kids {
-                let Region::Bound { extent: inner, .. } = c.region(k) else { panic!() };
-                assert!(inner.iter().zip(&outer).all(|(i, o)| o.0 <= i.0 && i.1 <= o.1));
-            }
-            stack.extend(kids.iter().copied());
+            assert_eq!(leaves, c.size());
         }
-        assert_eq!(leaves, c.size());
+    }
+
+    #[test]
+    fn descents_at_the_highest_resolutions_reach_every_kind_of_cell() {
+        // Here the cells take up to all 63 bits that a node has for them.
+        let mut rng = SplitMix64::new(78);
+        for (dims, g) in [(1, 63), (2, 31), (3, 21), (4, 15), (5, 12), (6, 10), (7, 9), (8, 7)] {
+            let c = XzCurve::new(dims, g).unwrap();
+            let top = c.cells() - 1;
+            let mut cells: Vec<Vec<u64>> = vec![vec![0; dims], vec![top; dims]];
+            // One dimension at an end and the others at the opposite one.
+            for j in 0..dims {
+                cells.push((0..dims).map(|i| if i == j { top } else { 0 }).collect());
+                cells.push((0..dims).map(|i| if i == j { 0 } else { top }).collect());
+            }
+            cells.extend((0..50).map(|_| (0..dims).map(|_| rng.below(top + 1)).collect()));
+            let mut kids = Vec::new();
+            for cell in cells {
+                let point: Vec<(u64, u64)> = cell.iter().map(|&v| (v, v)).collect();
+                let index = c.index(&point).unwrap();
+                assert_eq!(c.element(index).unwrap(), (g, cell.clone()));
+                let mut node = IndexTree::root(&c);
+                while !node.is_leaf() {
+                    kids.clear();
+                    c.children(&node, &mut kids);
+                    node = *kids.iter().find(|k| k.contains(index)).unwrap();
+                    assert_eq!(c.region(&node), c.bounds(node.lo).unwrap());
+                }
+                let Region::Bound { anchor, .. } = c.region(&node) else { panic!() };
+                assert_eq!(anchor, point);
+                let q = OrdinalBox::from_bounds(&point).unwrap();
+                let hints = RangeComputeHints::default().with_max_ranges(20);
+                let ranges = c.ranges(&q, Predicate::Within, &hints).unwrap();
+                assert!(ranges.iter().any(|r| r.contains(index)));
+                assert_eq!(c.matcher(&q, Predicate::Within).unwrap().next(index).unwrap(), Some(index));
+            }
+        }
     }
 
     #[test]
     fn node_counts_match_per_element_conditions() {
         let mut rng = SplitMix64::new(77);
-        for (dims, g) in [(1, 5), (2, 3), (3, 2)] {
+        for (dims, g) in [(1, 5), (2, 3), (3, 2), (4, 2), (5, 1), (8, 1)] {
             let c = XzCurve::new(dims, g).unwrap();
             let boxes = all_boxes(dims, c.cells());
             let mut by_code = vec![Vec::new(); c.size() as usize];
@@ -646,7 +711,7 @@ mod tests {
     #[test]
     fn plans_lose_no_match_and_contained_ranges_are_exact() {
         let mut rng = SplitMix64::new(5);
-        for (dims, g) in [(1, 5), (2, 3), (3, 2)] {
+        for (dims, g) in [(1, 5), (2, 3), (3, 2), (4, 2), (5, 1), (8, 1)] {
             let c = XzCurve::new(dims, g).unwrap();
             let boxes = all_boxes(dims, c.cells());
             let codes: Vec<u64> = boxes.iter().map(|b| c.index(b).unwrap()).collect();

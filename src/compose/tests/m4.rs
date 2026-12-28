@@ -110,6 +110,14 @@ pub(super) fn extent_corpus() -> Vec<(&'static str, ComposedCurve)> {
         ]).unwrap()),
         ("P(E(x4, y4), t9): ternary oracle", ComposedCurve::peano(vec![extent(&[("x", 4), ("y", 4)]), cells("t", 9)]).unwrap()),
         ("Z(E(x4, y4, z4), c2)", ComposedCurve::z_order(vec![extent(&[("x", 4), ("y", 4), ("z", 4)]), cells("c", 2)]).unwrap()),
+        ("Z(E(w4, x4, y4, z4), c2)", ComposedCurve::z_order(vec![
+            extent(&[("w", 4), ("x", 4), ("y", 4), ("z", 4)]),
+            cells("c", 2),
+        ]).unwrap()),
+        ("RM(t3, E(v2, w2, x2, y2, z2))", ComposedCurve::row_major(vec![
+            cells("t", 3),
+            extent(&[("v", 2), ("w", 2), ("x", 2), ("y", 2), ("z", 2)]),
+        ]).unwrap()),
     ]
 }
 

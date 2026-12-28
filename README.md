@@ -55,7 +55,7 @@ model draws on [sfcs](https://github.com/cne1x/sfcs).
 | Compact Hilbert | `CompactHilbertCurve` | any number; total bits ≤ 64 | power of two, may differ per dimension |
 | Row-major | `RowMajorCurve` | any number; total bits ≤ 64 | power of two, may differ per dimension |
 | Peano | `PeanoCurve` | any number; dimensions × levels ≤ 40 | power of three, equal |
-| XZ (extents) | `XzCurve`, `XZ2`, `XZ3` | 1 to 3 (see [TODO](#todo)) | power of two, equal |
+| XZ (extents) | `XzCurve`, `XZ2`, `XZ3` | 1 to 8; levels up to 15 in 4-D, 7 in 8-D | power of two, equal |
 | Runner-up (extremes) | `RunnerUpCurve` | 2 to 64 | 2 to 64 levels, may differ per dimension |
 
 | Z-order | Compact Hilbert | Peano |
@@ -335,7 +335,11 @@ scans are cheap and memory stays bounded.
 
 Records with an extent, such as tracks or bounding boxes, are indexed with XZ
 ordering. Use `XZ2` and `XZ3` directly, or put a `compose::Extent` inside a
-composition alongside ordinary dimensions. `Predicate::Intersects` and
+composition alongside ordinary dimensions. An `Extent` takes up to 8 dimensions;
+for boxes in more than three, use one even if it is the only component. A curve over
+`d` dimensions of `2^g` cells needs `(2^(d(g+1)) - 1) / (2^d - 1)` to fit in 64
+bits, and each step of its planner looks at `2^d` children, so planning slows down
+as dimensions are added. `Predicate::Intersects` and
 `Predicate::Within` select which records a query matches.
 
 ## Choosing a layout
@@ -834,24 +838,3 @@ visualizations/ Blender scripts that animate curves on the globe
 ## License
 
 Apache-2.0.
-
-## TODO
-
-- **XZ curves beyond 3 dimensions.** XZ-ordering has no dimension limit, but
-  `XzCurve` caps dimensions at `MAX_DIMS = 3` because its tree walk stores
-  `[level | SELF flag, cell per dimension]` in the shared `tree::Node` state,
-  a fixed `[u64; 4]`. Raising the constant alone would make `index` and
-  `invert` work, but planning, matchers and tree checks would panic: with
-  d = 4, `children()` writes `state[4]` (`src/xz.rs`).
-  1. Give `XzCurve` its own refinement state (a level and flag word plus
-     per-dimension cells, as a small vector or `[u64; 1 + MAX_DIMS]`). The
-     engine is generic over the state type, so the change stays in
-     `src/xz.rs`. Do not widen `tree::Node::state`: that would grow every
-     curve's planner nodes to serve one curve.
-  2. Raise or remove `MAX_DIMS`. The existing 64-bit element-count check,
-     `(2^(d(g+1)) - 1) / (2^d - 1) <= 2^64`, already limits resolution:
-     g <= 15 for d = 4 and g <= 12 for d = 5.
-  3. Add tests at d >= 4: exhaustive plans against brute force and tree
-     checks at small resolutions, the extent index round trip, and a 4-D
-     `xz(...)` component in a composition and through the Python and Java
-     bindings.

@@ -125,6 +125,19 @@ fn peano_xz_and_extents_through_the_public_api() {
     assert!(plan.ranges.iter().any(|r| r.contains(track)));
     let within = tracks.plan_with(&[(30.0, 31.0), (-77.0, -76.9), (38.9, 39.0)], Predicate::Within, None).unwrap();
     assert!(!within.ranges.iter().any(|r| r.contains(track) && r.contained));
+
+    // Flights: a box in longitude, latitude, altitude and time.
+    let dims = [("lon", -180.0, 180.0), ("lat", -90.0, 90.0), ("alt", 0.0, 20_000.0), ("t", 0.0, 604_800.0)];
+    let flights = ComposedCurve::row_major(vec![
+        Extent::new(dims.iter().map(|&(n, lo, hi)| Dimension::new(n, lo, hi, 15).unwrap()).collect()).unwrap().into(),
+    ])
+    .unwrap();
+    let flight = flights.index_extent(&[(-77.5, -73.8), (38.9, 40.7), (0.0, 9_000.0), (3_600.0, 8_000.0)]).unwrap();
+    let hints = RangeComputeHints::default().with_max_ranges(64);
+    let over = [(-75.0, -74.9), (39.9, 40.0), (5_000.0, 6_000.0), (5_000.0, 5_600.0)];
+    let plan = flights.plan_with(&over, Predicate::Intersects, Some(&hints)).unwrap();
+    assert!(plan.ranges.len() <= 64 && plan.ranges.iter().any(|r| r.contains(flight)));
+    assert!(plan.stats.scanned < flights.size() / 1000);
 }
 
 #[test]

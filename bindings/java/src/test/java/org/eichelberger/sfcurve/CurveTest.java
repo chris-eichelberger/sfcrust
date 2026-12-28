@@ -94,6 +94,13 @@ public final class CurveTest {
             check(c.ranges(box, 0).stream().anyMatch(r -> r.contains(track)), "extent found");
             check(c.diagnostics().stream().anyMatch(d -> d.kind().equals("BoundingRegions")), "extent diagnostic");
         }
+        try (Curve c = new Curve("r(xz(x:0:16:16, y:0:16:16, z:0:16:16, t:0:16:16))")) {
+            long flight = c.indexExtent(new double[] {1.0, 4.0, 0.0, 7.0}, new double[] {2.5, 5.0, 1.5, 9.0});
+            double[][] during = {{2.0, 3.0}, {4.5, 4.6}, {1.0, 8.0}, {8.0, 8.1}};
+            double[][] after = {{2.0, 3.0}, {4.5, 4.6}, {1.0, 8.0}, {14.0, 15.0}};
+            check(c.ranges(during, 0).stream().anyMatch(r -> r.contains(flight)), "4-D extent found");
+            check(c.ranges(after, 0).stream().noneMatch(r -> r.contains(flight)), "4-D extent left out");
+        }
         try (Curve c = new Curve("z(t:0:8:8, gosper(4, x:0:1:400, y:0:1:400))")) {
             long i = c.index(3.5, 0.4, 0.6);
             check(c.index(c.invert(i)) == i, "tiling round trip");
