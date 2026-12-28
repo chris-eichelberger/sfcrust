@@ -34,7 +34,9 @@ blender -b --factory-startup --python scene.py -- --curve hilbert --still 1 900 
 |---|---|
 | `zorder`, `hilbert`, `rowmajor` | 32 x 16 cells; `--bits 3` for 16 x 8, `--bits 5` for 64 x 32 |
 | `peano` | 27 x 27 cells, as it needs powers of three |
-| `"h(lat:-90:90:2^4, lon:-180:180:2^4)"` | any sfcurve spec with exactly the dimensions `lon` and `lat` |
+| `gosper` | 203 hexagons; `--bits 5` for 1,307 |
+| `"h(lat:-90:90:2^4, lon:-180:180:2^4)"` | any `z`, `h`, `r` or `p` spec with exactly the dimensions `lon` and `lat` |
+| `"sierpinski(9, lon:-180:180:2^14, lat:-90:90:2^14)"` | the other tile curves: `hexagon`, `twindragon`, `dragon`, `triangle` |
 | `my-order.csv` | any order: one `column,row` per line, from 0, with row 0 in the south |
 
 `--title` changes the caption. `python3 cells.py` counts each curve's jumps:
@@ -45,8 +47,12 @@ is from the first column to the last, and on the globe those touch at 180
 degrees. The last cell touches the first there too, so on the globe the Hilbert
 curve is a closed loop.
 
-Hexagon, dragon and triangle curves are not supported, since their cells are
-not longitude/latitude boxes.
+Only the Sierpinski triangles fill the map exactly. Of the other tiles, some lie
+off it. Those are left out, and the ones on its edge are cut there. Where the
+curve leaves the map, a straight segment joins its last cell to the one where it
+comes back: 9 of the Gosper curve's 202 steps are to a cell that is not next to
+the last. Tiles are regular on a flat map of degrees, so on the globe they
+narrow toward the poles, as the boxes do.
 
 ## Other options
 

@@ -67,6 +67,11 @@ Each path visits cells in index order, from light (circle) to dark (square).
 Inside a composition, a dimension may have any number of cells, not only a
 power of two or three. A composition's total cardinality must fit in 64 bits.
 
+To see curves on the globe, [`visualizations/hollow-earth`](visualizations/hollow-earth/README.md)
+has Blender scripts that animate them over NASA imagery of the Earth: Z-order,
+Hilbert, Gosper and most of the others here. The videos are not in the
+repository, but the scripts make them.
+
 ### Hexagons, dragons and triangles
 
 `TileCurve` indexes a plane by tiles that are not boxes. Every tile, at every
@@ -819,6 +824,7 @@ examples/       benchmarks, and the measurements in "Choosing a layout"
 benchmarks/     the comparison with SFCurve: code and results
 docs/           the page about that comparison, and the images in this file
 tests/          public-API integration tests
+visualizations/ Blender scripts that animate curves on the globe
 ```
 
 ## Minimum Rust version

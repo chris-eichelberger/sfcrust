@@ -29,6 +29,7 @@ CREDIT = ("Earth: NASA Earth Observatory (Blue Marble Next Generation)   |   Rel
 
 EARTH_RADIUS_M = 6_371_000
 SHELL = 0.94        # inner radius of the tiles, in Earth radii
+FLOOR = 4           # how much coarser the floors of cells that are not boxes are
 CURVE = 0.90        # radius of the curve's corners with --curve-stays
 BALL = 1.7          # size of the balls at the curve's corners, in pipe radii
 CAMERA = 7.6        # the camera's distance from the Earth's center
@@ -37,7 +38,7 @@ RAMP = [(0.0, "35d0ff"), (0.35, "7a7cff"), (0.7, "ff4fb0"), (1.0, "ffb52e")]
 
 def parse():
     p = argparse.ArgumentParser(prog="scene.py")
-    p.add_argument("--curve", default="zorder", help="zorder, hilbert, rowmajor, peano, a .csv file or an sfcurve spec")
+    p.add_argument("--curve", default="zorder", help="zorder, hilbert, rowmajor, peano, gosper, a .csv file or an sfcurve spec")
     p.add_argument("--bits", type=int, default=4, help="latitude bits for the presets (4: 32 x 16 cells)")
     p.add_argument("--title", help="caption, if not the preset's")
     p.add_argument("--seconds", type=float, default=60)
@@ -136,6 +137,32 @@ def surface(cols, rows, res, relief):
             line.append(n.normalized())
         normal.append(line + line[:1])
     return pos, normal
+
+
+class Ground:
+    """The same surface at any longitude and latitude, for cells that are not
+    boxes. Neighbors sample equal points along their border, so they meet too."""
+
+    NX, NY = 1024, 512
+
+    def __init__(self, relief):
+        self.k = relief / EARTH_RADIUS_M
+        self.tall = heights(self.NX, self.NY) if relief else [[0] * (self.NX + 1)] * (self.NY + 1)
+        # as plain tuples, which are quicker to read one by one
+        self.normal = [[tuple(n) for n in line] for line in surface(self.NX, self.NY, 1, relief)[1]]
+
+    def at(self, lon, lat):
+        """Position, normal."""
+        x, y = (lon + 180) / 360 * self.NX, (lat + 90) / 180 * self.NY
+        i, j = min(self.NX - 1, max(0, int(x))), min(self.NY - 1, max(0, int(y)))
+        x, y = x - i, y - j
+        meters = nx = ny = nz = 0.0
+        for b, a, w in ((j, i, (1 - x) * (1 - y)), (j, i + 1, x * (1 - y)), (j + 1, i, (1 - x) * y),
+                        (j + 1, i + 1, x * y)):
+            meters += self.tall[b][a] * w
+            n = self.normal[b][a]
+            nx, ny, nz = nx + n[0] * w, ny + n[1] * w, nz + n[2] * w
+        return direction(lon, lat) * (1 + self.k * meters), Vector((nx, ny, nz)).normalized()
 
 
 # --- Materials ------------------------------------------------------------
@@ -300,6 +327,78 @@ def tile(name, c, r, cols, rows, res, pos, normal, mats):
             faces.append((a, a + 2, a + 3, a + 1))
             which.append(1)
 
+    return tile_mesh(name, verts, norms, uvs, faces, which, mats)
+
+
+def middle(outline):
+    """The centroid of a polygon."""
+    x = y = 0
+    for (ax, ay), (bx, by) in zip(outline, outline[1:] + outline[:1]):
+        cross = ax * by - bx * ay
+        x += (ax + bx) * cross
+        y += (ay + by) * cross
+    return x / 6 / cells.area(outline), y / 6 / cells.area(outline)
+
+
+def polygon_tile(name, outline, res, ground, mats):
+    """As `tile`, for a convex outline: a fan of triangles around its middle,
+    with each side cut into `res` parts, a multiple of FLOOR. The floor has no
+    relief, so its sides are cut into only `res / FLOOR`."""
+    verts, norms, uvs, faces, which = [], [], [], [], []
+    hub = middle(outline)
+    sides = list(zip(outline, outline[1:] + outline[:1]))
+
+    def add(p, n, lon, lat):
+        verts.append(p)
+        norms.append(n)
+        uvs.append((lon / 360 + 0.5, lat / 180 + 0.5))
+
+    def along(a, b, k, parts):
+        # from the same end for both neighbors, so that they agree exactly
+        if b < a:
+            a, b, k = b, a, parts - k
+        return tuple(u + (v - u) * k / parts for u, v in zip(a, b))
+
+    fine = res
+    for top, res in ((True, fine), (False, fine // FLOOR)):
+        for a, b in sides:
+            start = len(verts)
+            for ring in range(res + 1):  # 0 is the hub, res the border
+                for k in range(ring + 1):
+                    if ring == res:
+                        lon, lat = along(a, b, k, res)
+                    else:
+                        lon, lat = (h + (u - h) * (ring - k) / res + (v - h) * k / res for h, u, v in zip(hub, a, b))
+                    up = direction(lon, lat)
+                    add(*(ground.at(lon, lat) if top else (up * SHELL, -up)), lon, lat)
+            for ring in range(res):
+                one, two = start + ring * (ring + 1) // 2, start + (ring + 1) * (ring + 2) // 2
+                found = [(one + k, two + k, two + k + 1) for k in range(ring + 1)]
+                found += [(one + k, two + k + 1, one + k + 1) for k in range(ring)]
+                faces.extend(found if top else [f[::-1] for f in found])
+                which.extend([0 if top else 1] * len(found))
+
+    res = fine
+    for a, b in sides:
+        start = len(verts)
+        floor = [direction(*along(a, b, k, res // FLOOR)) * SHELL for k in range(res // FLOOR + 1)]
+        floor.append(floor[-1])
+        for k in range(res + 1):
+            lon, lat = along(a, b, k, res)
+            up = direction(lon, lat)
+            east, north = direction(lon + 90, 0), direction(lon + 180, 90 - lat)
+            ahead = east * (b[0] - a[0]) * math.cos(math.radians(lat)) + north * (b[1] - a[1])
+            out = ahead.cross(up).normalized() if ahead.length > 1e-6 else up
+            add(floor[k // FLOOR].lerp(floor[k // FLOOR + 1], k % FLOOR / FLOOR), out, lon, lat)
+            add(ground.at(lon, lat)[0], out, lon, lat)
+        for k in range(res):
+            v = start + 2 * k
+            faces.append((v, v + 2, v + 3, v + 1))
+            which.append(1)
+    return tile_mesh(name, verts, norms, uvs, faces, which, mats)
+
+
+def tile_mesh(name, verts, norms, uvs, faces, which, mats):
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(verts, [], faces)
     for m in mats:
@@ -451,8 +550,9 @@ def caption(camera, text, size, x, y, align, color):
 def build(args):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    title, cols, rows, order = cells.load(args.curve, args.bits, args.title)
-    print(f"{title}: {cols} x {rows} cells")
+    layout = cells.load(args.curve, args.bits, args.title)
+    title, cols, rows = layout.title, layout.cols, layout.rows
+    print(f"{title}: {layout.note}")
 
     frames = round(args.seconds * args.fps)
     scene.render.fps = args.fps
@@ -475,13 +575,30 @@ def build(args):
     spin.expression = f"{math.radians(-args.start)} + {2 * math.pi * args.turns / frames} * (frame - 1)"
 
     mats = [earth_material(), plain_material("Rock", "26303f")]
-    res = max(4, 2 * round(512 / cols))  # even, so that a floor has a middle corner
-    pos, normal = surface(cols, rows, res, args.relief)
+    if layout.outlines:
+        count = len(layout.outlines)
+        ground = Ground(args.relief)
+        # the median side, as those cut off at the poles can be much longer
+        sides = sorted(math.dist(a, b) for o in layout.outlines for a, b in zip(o, o[1:] + o[:1]))
+        res = FLOOR * max(1, round(sides[len(sides) // 2] / 0.4 / FLOOR))  # about as fine as the boxes
+        def cell(n, name):  # noqa: E306
+            outline = layout.outlines[n]
+            return direction(*middle(outline)), polygon_tile(name, outline, res, ground, mats)
+    else:
+        count = len(layout.order)
+        res = max(4, 2 * round(512 / cols))  # even, so that a floor has a middle corner
+        pos, normal = surface(cols, rows, res, args.relief)
+        def cell(n, name):  # noqa: E306
+            c, r = layout.order[n]
+            up = direction(-180 + 360 * (c + 0.5) / cols, -90 + 180 * (r + 0.5) / rows)
+            return up, tile(name, c, r, cols, rows, res, pos, normal, mats)
+
     ups, times = [], []
-    for n, (c, r) in enumerate(order):
-        up = direction(-180 + 360 * (c + 0.5) / cols, -90 + 180 * (r + 0.5) / rows)
-        o = put(f"Cell {n:05d}", tile(f"Cell {n:05d}", c, r, cols, rows, res, pos, normal, mats), globe)
-        t = n / (len(order) - 1)
+    for n in range(count):
+        name = f"Cell {n:05d}"
+        up, mesh = cell(n, name)
+        o = put(name, mesh, globe)
+        t = n / (count - 1)
         rise, fall = (at(a + t * (b - a)) for a, b in (opening, closing))
         ups.append(up)
         times.append((rise, fall))
@@ -495,7 +612,7 @@ def build(args):
         ease_like_sine(o)
 
     # Each corner's ball just touches the middle of its cell's floor.
-    radius = min(0.011, 0.35 / cols)
+    radius = min(0.011, 0.35 / (cols or math.sqrt(2 * count)))
     base = SHELL - radius * BALL
     gain = args.lift + (1 - args.shrink) * (1 - SHELL)
     if args.curve_stays:
@@ -521,7 +638,7 @@ def build(args):
     width, height = map(int, args.size.split("x"))
     edge, foot = 0.36 * 0.96, -0.36 * height / width * 0.94
     caption(camera, title, 0.017, -edge, foot + 0.016, "LEFT", "f2f5fa")
-    caption(camera, f"{cols} x {rows} cells", 0.0095, -edge, foot, "LEFT", "b4bfd0")
+    caption(camera, layout.note, 0.0095, -edge, foot, "LEFT", "b4bfd0")
     caption(camera, CREDIT.replace("   |   ", "\n"), 0.0058, edge, foot + 0.0145, "RIGHT", "96a2b5")
 
     render = scene.render
