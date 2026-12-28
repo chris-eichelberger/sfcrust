@@ -1,0 +1,1392 @@
+P	3	sfcurve	HilbertCurve2D	uniform	encode	461.9832
+P	3	sfcurve	HilbertCurve2D	cities	encode	435.2578
+P	3	sfcurve	HilbertCurve2D	gps_tracks	encode	353.3412
+P	3	sfcurve	HilbertCurve2D	roads	encode	377.1145
+P	3	sfcurve	HilbertCurve2D	sensor_grid	encode	393.8520
+P	3	sfcurve	HilbertCurve2D	bursts	encode	440.3593
+P	3	sfcurve	HilbertCurve2D	uniform	decode	513.1407
+P	3	sfcurve	HilbertCurve2D	cities	decode	496.1738
+P	3	sfcurve	HilbertCurve2D	gps_tracks	decode	416.1999
+P	3	sfcurve	HilbertCurve2D	roads	decode	443.2986
+P	3	sfcurve	HilbertCurve2D	sensor_grid	decode	461.1895
+P	3	sfcurve	HilbertCurve2D	bursts	decode	505.3121
+R	3	sfcurve	HilbertCurve2D	uniform	exact	0	902649.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	1	13160.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	2	851969.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	3	36440.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	4	10430.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	5	12290.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	6	12020.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	7	5307785.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	8	1585657.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	9	23851.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	10	1346014.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	11	7069574.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	12	400834.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	13	184342.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	14	507235.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	15	1227893.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	16	5550259.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	17	19100.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	18	11180.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	19	13940.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	20	138742.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	21	21530.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	22	256573.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	23	12690.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	24	1060271.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	25	16680.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	26	12210.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	27	6478018.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	28	86381.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	29	38200.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	30	2230443.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	31	4112853.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	32	128742.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	33	86591.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	34	37730.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	35	5748591.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	36	4885262.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	37	2120352.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	38	21160.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	39	111881.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	40	40481.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	41	10010.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	42	208722.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	43	57731.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	44	10140.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	45	127431.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	46	356784.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	47	4162614.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	48	99551.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	49	20950.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	50	30820.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	51	13750.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	52	5947982.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	53	141752.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	54	2433305.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	55	14320.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	56	19330.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	57	129701.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	58	1665978.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	59	13540.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	60	2820119.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	61	169662.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	62	23660.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	63	92941.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	64	1446445.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	65	124751.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	66	12670.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	67	29791.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	68	30730.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	69	10960.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	70	592356.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	71	808599.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	72	51780.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	73	26251.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	74	1811099.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	75	12880.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	76	10370.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	77	529016.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	78	25671.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	79	60580.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	80	37780.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	81	333553.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	82	3874501.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	83	128862.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	84	35891.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	85	42950.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	86	14411.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	87	8970.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	88	134312.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	89	5113644.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	90	45370.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	91	19950.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	92	1311994.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	93	861459.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	94	1076452.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	95	31070.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	96	1138002.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	97	6796171.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	98	15790.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	99	1642257.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	100	1.7076019E7			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	101	2.9938825E7			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	102	5.0949225E7			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	103	3.8120521E7			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	104	3.5009848E7			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	105	1327144.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	106	5.3517313E7			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	107	3.705705E7			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	108	5.431537E7			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	109	6.847131E7			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	110	18270.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	111	9130.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	112	9091.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	113	8680.0			
+R	3	sfcurve	HilbertCurve2D	uniform	exact	114	8500.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	0	44301.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	1	1061141.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	2	203462.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	3	19250.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	4	1.0152807E7			
+R	3	sfcurve	HilbertCurve2D	cities	exact	5	4173123.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	6	1523976.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	7	5934233.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	8	363124.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	9	5506698.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	10	9990.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	11	7130045.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	12	16710.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	13	1037531.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	14	109471.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	15	5577429.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	16	22271.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	17	40141.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	18	5404527.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	19	33110.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	20	193802.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	21	1.1275719E7			
+R	3	sfcurve	HilbertCurve2D	cities	exact	22	387924.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	23	456885.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	24	50351.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	25	30080.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	26	53840.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	27	9270.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	28	52710.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	29	10480.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	30	724868.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	31	27240.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	32	8886134.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	33	48790.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	34	659216.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	35	17601.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	36	9061.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	37	10130.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	38	816508.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	39	128222.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	40	11330.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	41	13800.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	42	1149042.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	43	1266843.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	44	21370.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	45	29690.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	46	3149253.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	47	1789969.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	48	3155293.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	49	188962.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	50	12320.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	51	12500.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	52	96261.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	53	8880.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	54	1028701.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	55	60600.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	56	15130.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	57	9136246.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	58	11820.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	59	980701.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	60	12170.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	61	445834.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	62	109201.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	63	4470927.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	64	3383736.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	65	14440.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	66	211452.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	67	29131.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	68	27130.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	69	28440.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	70	3127423.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	71	21880.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	72	195192.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	73	87041.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	74	19721.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	75	18860.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	76	25520.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	77	829979.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	78	5240005.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	79	17660.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	80	55060.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	81	7916384.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	82	18890.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	83	239222.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	84	15530.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	85	10181.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	86	6104874.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	87	92421.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	88	1.0029355E7			
+R	3	sfcurve	HilbertCurve2D	cities	exact	89	364884.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	90	294933.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	91	445144.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	92	134092.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	93	737348.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	94	1381884.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	95	13990.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	96	157032.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	97	168262.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	98	17871.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	99	1711208.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	100	3.4795145E7			
+R	3	sfcurve	HilbertCurve2D	cities	exact	101	4.2244344E7			
+R	3	sfcurve	HilbertCurve2D	cities	exact	102	2.7732891E7			
+R	3	sfcurve	HilbertCurve2D	cities	exact	103	1.995908E7			
+R	3	sfcurve	HilbertCurve2D	cities	exact	104	2.4665339E7			
+R	3	sfcurve	HilbertCurve2D	cities	exact	105	4.3148923E7			
+R	3	sfcurve	HilbertCurve2D	cities	exact	106	2.6556129E7			
+R	3	sfcurve	HilbertCurve2D	cities	exact	107	3.1822165E7			
+R	3	sfcurve	HilbertCurve2D	cities	exact	108	3.5158329E7			
+R	3	sfcurve	HilbertCurve2D	cities	exact	109	1.8248561E7			
+R	3	sfcurve	HilbertCurve2D	cities	exact	110	12580.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	111	9340.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	112	8850.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	113	8920.0			
+R	3	sfcurve	HilbertCurve2D	cities	exact	114	8650.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	0	135241.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	1	13840.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	2	14970.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	3	6270646.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	4	145582.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	5	22510.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	6	2413575.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	7	18540.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	8	83271.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	9	922109.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	10	385614.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	11	2167333.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	12	10490.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	13	23620.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	14	196122.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	15	791659.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	16	8448358.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	17	38931.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	18	18250.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	19	13890.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	20	11040.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	21	31321.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	22	65080.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	23	517236.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	24	2026291.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	25	13070.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	26	15630.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	27	129542.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	28	11440.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	29	8682252.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	30	2789299.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	31	91791.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	32	16700.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	33	17250.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	34	41361.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	35	82321.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	36	37220.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	37	647177.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	38	15180.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	39	57521.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	40	9280.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	41	696347.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	42	1302324.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	43	310783.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	44	536316.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	45	1163522.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	46	35310.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	47	29240.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	48	40020.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	49	481385.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	50	16230.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	51	1375005.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	52	5178055.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	53	13170.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	54	1710738.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	55	21020.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	56	129291.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	57	327134.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	58	1444645.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	59	1280683.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	60	3967122.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	61	104361.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	62	1364004.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	63	407394.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	64	721817.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	65	1676588.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	66	15430.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	67	464255.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	68	16850.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	69	14480.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	70	13270.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	71	729868.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	72	4400186.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	73	16870.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	74	498066.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	75	4608779.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	76	2575087.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	77	14220.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	78	86991.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	79	105711.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	80	10790.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	81	1678648.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	82	11350.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	83	365994.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	84	38580.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	85	13781.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	86	16350.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	87	18580.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	88	26251.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	89	1.0150226E7			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	90	1751049.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	91	6553818.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	92	11810.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	93	46660.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	94	11771.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	95	288173.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	96	44130.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	97	135942.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	98	16791.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	99	130191.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	100	11171.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	101	11500.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	102	10270.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	103	11330.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	104	9731.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	105	18210.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	106	11380.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	107	9060.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	108	2.0184552E7			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	109	13620.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	110	9040.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	111	8660.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	112	22260.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	113	8410.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	exact	114	8400.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	0	14861.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	1	149891.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	2	5620799.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	3	10680.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	4	13690.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	5	6355747.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	6	1.0249497E7			
+R	3	sfcurve	HilbertCurve2D	roads	exact	7	545126.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	8	54591.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	9	39770.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	10	70921.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	11	54650.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	12	385344.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	13	17270.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	14	30070.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	15	1235863.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	16	60631.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	17	1076961.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	18	150832.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	19	90901.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	20	11550.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	21	199092.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	22	13990.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	23	3395296.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	24	11570.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	25	901229.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	26	1628458.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	27	12130.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	28	42441.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	29	1619707.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	30	16010.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	31	89411.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	32	20320.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	33	6728080.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	34	35931.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	35	10040.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	36	57820.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	37	10220.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	38	10421.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	39	48431.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	40	45271.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	41	2158723.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	42	133212.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	43	1059741.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	44	10580.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	45	4801930.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	46	10730.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	47	62830.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	48	12220.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	49	12260.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	50	66391.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	51	6709051.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	52	77571.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	53	8510.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	54	40950.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	55	37540.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	56	14000.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	57	63661.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	58	10561.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	59	9980.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	60	27030.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	61	10470.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	62	40660.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	63	23950.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	64	1479976.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	65	62501.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	66	343773.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	67	7895383.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	68	1616107.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	69	3349355.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	70	766508.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	71	887629.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	72	21070.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	73	50450.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	74	1037591.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	75	10831.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	76	104001.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	77	1083591.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	78	60651.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	79	12810.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	80	28360.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	81	21870.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	82	13990.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	83	1163602.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	84	21240.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	85	674017.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	86	12370.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	87	116592.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	88	4260884.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	89	955210.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	90	13740.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	91	2425365.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	92	9872864.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	93	21430.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	94	17480.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	95	1152772.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	96	1163602.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	97	210742.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	98	89530.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	99	11850.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	100	23140.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	101	164082.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	102	143312.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	103	21090.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	104	27830.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	105	51140.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	106	64971.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	107	37320.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	108	30991.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	109	30241.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	110	8810.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	111	8710.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	112	8330.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	113	8490.0			
+R	3	sfcurve	HilbertCurve2D	roads	exact	114	8380.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	0	470045.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	1	13730.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	2	1330684.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	3	381644.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	4	12470.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	5	8320.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	6	26400.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	7	39460.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	8	2139853.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	9	719327.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	10	323784.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	11	1248873.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	12	37070.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	13	124902.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	14	5389086.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	15	61460.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	16	20880.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	17	122601.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	18	89541.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	19	1541007.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	20	5212415.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	21	60190.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	22	259123.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	23	1557946.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	24	514275.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	25	6899192.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	26	11881.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	27	826098.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	28	25450.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	29	14541.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	30	13420.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	31	9160.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	32	9051.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	33	3612598.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	34	33431.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	35	1296334.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	36	12170.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	37	2761570.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	38	1351724.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	39	5012753.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	40	10780.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	41	707327.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	42	17100.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	43	11110.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	44	14460.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	45	11660.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	46	13101.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	47	21110.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	48	42270.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	49	9180.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	50	156222.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	51	36070.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	52	428525.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	53	29470.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	54	86911.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	55	10210.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	56	103981.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	57	59011.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	58	384174.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	59	185342.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	60	1594807.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	61	105482.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	62	11770.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	63	986281.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	64	1309563.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	65	70961.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	66	1807069.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	67	22020.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	68	68820.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	69	7330667.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	70	44401.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	71	13470.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	72	8640.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	73	10000.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	74	1438905.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	75	161932.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	76	17040.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	77	14100.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	78	26160.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	79	6531159.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	80	16460.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	81	11300.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	82	11360.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	83	2387956.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	84	12100.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	85	279193.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	86	202762.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	87	59821.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	88	9741.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	89	23530.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	90	26500.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	91	105111.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	92	43621.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	93	63631.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	94	7010324.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	95	9930.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	96	12800.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	97	16710.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	98	13090.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	99	196122.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	100	38471.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	101	154772.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	102	308293.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	103	2648338.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	104	18951.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	105	259152.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	106	163592.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	107	465865.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	108	83411.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	109	95571.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	110	9181.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	111	8650.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	112	8570.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	113	8210.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	exact	114	8430.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	0	190612.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	1	176062.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	2	6065623.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	3	17421.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	4	1930880.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	5	369904.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	6	51011.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	7	198872.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	8	10500.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	9	240892.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	10	11440.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	11	2868350.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	12	11471.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	13	70740.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	14	11621.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	15	4229744.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	16	4554898.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	17	874089.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	18	12161.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	19	1041641.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	20	6722130.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	21	2028772.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	22	14930.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	23	257163.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	24	100531.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	25	19260.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	26	8522549.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	27	46741.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	28	12990.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	29	52860.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	30	1704537.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	31	3567908.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	32	1585226.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	33	323403.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	34	36690.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	35	2276694.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	36	7661121.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	37	98141.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	38	1180602.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	39	16191.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	40	124062.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	41	6376387.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	42	124871.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	43	10460.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	44	67731.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	45	228682.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	46	41081.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	47	292744.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	48	17810.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	49	6569539.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	50	13210.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	51	7358157.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	52	22491.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	53	22650.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	54	13280.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	55	1857440.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	56	16510.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	57	265713.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	58	17391.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	59	57960.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	60	7268317.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	61	14670.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	62	8540.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	63	28720.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	64	615757.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	65	68390.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	66	637797.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	67	155131.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	68	13061.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	69	27550.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	70	28310.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	71	6142295.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	72	1373794.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	73	18410.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	74	240993.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	75	45960.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	76	142822.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	77	99781.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	78	10320.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	79	1896740.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	80	435764.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	81	13620.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	82	14331.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	83	22640.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	84	9320.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	85	9850.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	86	2452606.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	87	13360.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	88	7423238.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	89	12850.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	90	16150.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	91	8971.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	92	119521.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	93	17320.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	94	3033472.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	95	255732.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	96	209383.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	97	50240.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	98	1.0991386E7			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	99	13220.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	100	2.9671332E7			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	101	9009915.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	102	4.4805751E7			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	103	7.4660664E7			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	104	4.187655E7			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	105	1.7228991E7			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	106	3.2277699E7			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	107	2.8505699E7			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	108	1.4823676E7			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	109	1.0835884E7			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	110	11090.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	111	8640.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	112	8390.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	113	8200.0			
+R	3	sfcurve	HilbertCurve2D	bursts	exact	114	8570.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	0	937560.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	1	10540.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	2	626386.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	3	35381.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	4	ERR			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	5	12920.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	6	7990.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	7	6563959.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	8	680617.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	9	43110.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	10	1302874.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	11	4249135.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	12	176712.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	13	105121.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	14	514215.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	15	1318604.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	16	3867811.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	17	17660.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	18	9720.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	19	12800.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	20	95161.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	21	22200.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	22	537256.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	23	9450.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	24	1139531.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	25	13500.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	26	9420.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	27	5555339.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	28	171501.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	29	34091.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	30	2424585.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	31	4085123.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	32	173522.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	33	83821.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	34	24260.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	35	6556559.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	36	4491287.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	37	2953411.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	38	11530.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	39	112051.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	40	39601.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	41	9761.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	42	181112.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	43	35590.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	44	11180.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	45	62001.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	46	636636.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	47	1133242.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	48	108511.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	49	29440.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	50	32831.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	51	9090.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	52	5339466.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	53	142182.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	54	6068464.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	55	11291.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	56	21660.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	57	112431.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	58	1523346.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	59	13560.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	60	1868390.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	61	341363.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	62	17660.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	63	123241.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	64	1263953.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	65	122841.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	66	11770.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	67	81691.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	68	21060.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	69	8920.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	70	910660.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	71	728748.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	72	54110.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	73	34300.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	74	917280.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	75	10320.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	76	10260.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	77	536656.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	78	14360.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	79	58821.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	80	39300.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	81	554066.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	82	2041172.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	83	121341.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	84	28241.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	85	25520.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	86	23690.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	87	10200.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	88	88271.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	89	9277937.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	90	28431.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	91	27430.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	92	1164882.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	93	1005291.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	94	1162842.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	95	19080.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	96	1774789.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	97	6923932.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	98	10181.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	99	1634697.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	100	1.8207281E7			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	101	2.1768819E7			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	102	6.7263226E7			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	103	3.4236149E7			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	104	2.5551189E7			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	105	1576416.0			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	106	5.613743E7			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	107	4.0820648E7			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	108	5.8237591E7			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	109	5.7201461E7			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	110	ERR			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	111	ERR			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	112	ERR			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	113	ERR			
+R	3	sfcurve	HilbertCurve2D	uniform	INCORRECT original	114	ERR			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	0	47160.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	1	1280614.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	2	462515.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	3	16360.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	4	5235415.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	5	4156543.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	6	1623588.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	7	6042773.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	8	229112.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	9	5523558.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	10	10980.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	11	4001602.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	12	16121.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	13	654267.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	14	120712.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	15	5025473.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	16	10310.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	17	63181.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	18	5314696.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	19	47571.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	20	279922.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	21	6388008.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	22	366583.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	23	264372.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	24	40390.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	25	30411.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	26	33860.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	27	ERR			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	28	100271.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	29	8760.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	30	707067.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	31	22560.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	32	5133605.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	33	63050.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	34	646687.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	35	13550.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	36	8770.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	37	13411.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	38	389864.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	39	155132.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	40	10500.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	41	13020.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	42	1135222.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	43	4052152.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	44	17691.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	45	21100.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	46	3646598.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	47	1914730.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	48	3088143.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	49	213342.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	50	10410.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	51	13050.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	52	60891.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	53	13430.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	54	909709.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	55	96901.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	56	12760.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	57	8281487.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	58	10470.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	59	690927.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	60	ERR			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	61	469965.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	62	76200.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	63	8782603.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	64	3358205.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	65	20990.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	66	213432.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	67	28640.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	68	28890.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	69	40471.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	70	1976870.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	71	17030.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	72	206262.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	73	59091.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	74	18980.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	75	14340.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	76	17811.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	77	760598.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	78	7479209.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	79	12310.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	80	31701.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	81	2339664.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	82	24380.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	83	118861.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	84	8950.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	85	8440.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	86	8938284.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	87	50811.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	88	5222865.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	89	370384.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	90	292503.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	91	482425.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	92	76381.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	93	646956.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	94	1174732.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	95	12420.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	96	337803.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	97	92521.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	98	14960.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	99	1746909.0			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	100	1.2117597E7			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	101	4.7493029E7			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	102	2.1035961E7			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	103	1.2976187E7			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	104	2.5004402E7			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	105	7.4272491E7			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	106	3.5956827E7			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	107	4.3570548E7			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	108	3.1546271E7			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	109	2.7691751E7			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	110	ERR			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	111	ERR			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	112	ERR			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	113	ERR			
+R	3	sfcurve	HilbertCurve2D	cities	INCORRECT original	114	ERR			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	0	111572.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	1	11660.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	2	11761.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	3	1.1888994E7			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	4	113972.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	5	19410.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	6	2786649.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	7	17061.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	8	42990.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	9	926850.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	10	382284.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	11	2217432.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	12	15191.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	13	20570.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	14	205862.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	15	1162472.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	16	9270008.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	17	63671.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	18	11140.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	19	15350.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	20	8910.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	21	33640.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	22	32501.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	23	255282.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	24	3827381.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	25	10100.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	26	21760.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	27	280193.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	28	10410.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	29	9802173.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	30	4731160.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	31	82711.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	32	11090.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	33	8850.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	34	55711.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	35	84401.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	36	37950.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	37	613096.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	38	20550.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	39	35691.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	40	8450.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	41	478535.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	42	793658.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	43	277833.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	44	533855.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	45	763138.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	46	58501.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	47	20780.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	48	59591.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	49	227272.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	50	17670.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	51	2090853.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	52	5100113.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	53	12190.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	54	1644807.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	55	17001.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	56	112541.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	57	440185.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	58	859549.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	59	1169022.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	60	3916561.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	61	54761.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	62	1344594.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	63	379434.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	64	433305.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	65	1448244.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	66	12031.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	67	298263.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	68	11050.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	69	12760.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	70	12440.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	71	1324514.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	72	4655249.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	73	11080.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	74	398004.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	75	4499308.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	76	4322206.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	77	12820.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	78	62320.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	79	156062.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	80	9571.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	81	816489.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	82	ERR			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	83	530845.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	84	38521.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	85	23590.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	86	14350.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	87	17690.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	88	18301.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	89	9929614.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	90	2547257.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	91	6339306.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	92	15170.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	93	43700.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	94	8900.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	95	1970541.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	96	31290.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	97	121182.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	98	15540.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	99	87271.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	100	ERR			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	101	9350.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	102	11590.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	103	11010.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	104	8520.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	105	10030.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	106	11231.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	107	ERR			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	108	3.4469322E7			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	109	28920.0			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	110	ERR			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	111	ERR			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	112	ERR			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	113	ERR			
+R	3	sfcurve	HilbertCurve2D	gps_tracks	INCORRECT original	114	ERR			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	0	12771.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	1	161282.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	2	5548058.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	3	10530.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	4	10140.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	5	3301786.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	6	1.3588272E7			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	7	270573.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	8	44890.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	9	27451.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	10	58781.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	11	42250.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	12	571526.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	13	14850.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	14	26260.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	15	811739.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	16	102561.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	17	971830.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	18	285983.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	19	112861.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	20	9830.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	21	196202.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	22	10430.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	23	1682378.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	24	9640.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	25	882510.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	26	3680448.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	27	9470.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	28	23020.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	29	1145142.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	30	11950.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	31	49341.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	32	14060.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	33	3651358.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	34	20721.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	35	10630.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	36	56531.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	37	10080.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	38	8920.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	39	93091.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	40	69911.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	41	2323724.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	42	136642.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	43	1429126.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	44	9711.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	45	5511338.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	46	ERR			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	47	68261.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	48	8870.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	49	9290.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	50	76200.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	51	4670769.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	52	66061.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	53	10030.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	54	56911.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	55	35510.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	56	11020.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	57	43730.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	58	10610.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	59	10300.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	60	36811.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	61	11560.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	62	31220.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	63	20261.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	64	981751.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	65	87831.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	66	554875.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	67	7090864.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	68	3111473.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	69	5426907.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	70	890079.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	71	3593868.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	72	23750.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	73	20950.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	74	1007741.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	75	10410.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	76	146992.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	77	1066401.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	78	40530.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	79	12360.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	80	35541.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	81	19110.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	82	9990.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	83	1145732.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	84	17290.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	85	719408.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	86	10241.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	87	36590.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	88	3205654.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	89	657537.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	90	11870.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	91	3159304.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	92	9992775.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	93	16161.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	94	14551.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	95	851599.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	96	2356705.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	97	404534.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	98	72841.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	99	9620.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	100	22270.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	101	148681.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	102	164852.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	103	20880.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	104	27990.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	105	35300.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	106	34450.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	107	45481.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	108	34120.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	109	30431.0			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	110	ERR			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	111	ERR			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	112	ERR			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	113	ERR			
+R	3	sfcurve	HilbertCurve2D	roads	INCORRECT original	114	ERR			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	0	1096872.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	1	12220.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	2	634437.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	3	382604.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	4	9460.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	5	8300.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	6	16610.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	7	78651.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	8	2851069.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	9	778688.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	10	272893.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	11	1917470.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	12	34420.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	13	181662.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	14	8724342.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	15	56680.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	16	19380.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	17	189402.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	18	135051.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	19	2027441.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	20	2627387.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	21	63630.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	22	374924.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	23	1882070.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	24	995860.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	25	3433166.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	26	10780.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	27	427664.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	28	15500.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	29	9780.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	30	9150.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	31	8310.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	32	7800.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	33	3505207.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	34	32120.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	35	1512396.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	36	9240.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	37	1785769.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	38	1225132.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	39	5005613.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	40	9310.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	41	708177.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	42	10890.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	43	10380.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	44	10301.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	45	15291.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	46	11720.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	47	13350.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	48	27770.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	49	9060.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	50	157712.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	51	28760.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	52	275333.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	53	10680.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	54	46001.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	55	8340.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	56	67530.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	57	57750.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	58	213172.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	59	99771.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	60	1559276.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	61	101201.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	62	8900.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	63	444744.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	64	2608057.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	65	92881.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	66	1777509.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	67	25710.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	68	61761.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	69	7683321.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	70	40440.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	71	10500.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	72	8530.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	73	9700.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	74	1247804.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	75	211422.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	76	10680.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	77	12650.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	78	21261.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	79	4879892.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	80	14310.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	81	10310.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	82	8270.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	83	2720758.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	84	9670.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	85	181742.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	86	75031.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	87	57321.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	88	11040.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	89	27610.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	90	36060.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	91	105491.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	92	91441.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	93	99202.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	94	5299515.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	95	9480.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	96	10211.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	97	15280.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	98	12210.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	99	181042.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	100	ERR			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	101	ERR			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	102	ERR			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	103	4344206.0			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	104	ERR			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	105	ERR			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	106	ERR			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	107	ERR			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	108	ERR			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	109	ERR			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	110	ERR			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	111	ERR			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	112	ERR			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	113	ERR			
+R	3	sfcurve	HilbertCurve2D	sensor_grid	INCORRECT original	114	ERR			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	0	97181.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	1	107241.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	2	8694591.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	3	20110.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	4	2105782.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	5	330284.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	6	42290.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	7	134242.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	8	ERR			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	9	161582.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	10	9410.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	11	2863549.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	12	9330.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	13	75051.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	14	11020.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	15	8398549.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	16	4378346.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	17	847089.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	18	11110.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	19	2504706.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	20	7176155.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	21	1868440.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	22	27180.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	23	274863.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	24	104721.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	25	10970.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	26	5861302.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	27	58701.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	28	13960.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	29	34470.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	30	1763549.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	31	3489366.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	32	1110532.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	33	333564.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	34	38361.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	35	3789860.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	36	5013232.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	37	234102.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	38	1100342.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	39	16770.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	40	74741.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	41	6734441.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	42	80611.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	43	9920.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	44	74711.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	45	140921.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	46	32740.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	47	451304.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	48	14050.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	49	5306446.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	50	13290.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	51	5500998.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	52	13501.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	53	41400.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	54	12240.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	55	1330894.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	56	8610.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	57	728657.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	58	9321.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	59	59601.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	60	7215456.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	61	10630.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	62	8710.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	63	26900.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	64	615507.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	65	60001.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	66	1346944.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	67	175742.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	68	9950.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	69	26950.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	70	27030.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	71	3333085.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	72	1423135.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	73	23930.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	74	406685.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	75	64510.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	76	117532.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	77	96631.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	78	8900.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	79	1844099.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	80	391024.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	81	9530.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	82	13960.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	83	24930.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	84	9420.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	85	12031.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	86	3520297.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	87	8700.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	88	9097675.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	89	9480.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	90	16051.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	91	9390.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	92	485065.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	93	9591.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	94	7037804.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	95	489786.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	96	242552.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	97	72791.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	98	1.2710624E7			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	99	14810.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	100	6.4306795E7			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	101	2.5055254E7			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	102	5.9587376E7			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	103	4.4864281E7			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	104	7.3911326E7			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	105	1.0682093E7			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	106	1.6550993E7			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	107	2.561642E7			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	108	2.6154314E7			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	109	9417719.0			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	110	ERR			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	111	ERR			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	112	ERR			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	113	ERR			
+R	3	sfcurve	HilbertCurve2D	bursts	INCORRECT original	114	ERR			

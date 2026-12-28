@@ -1,0 +1,126 @@
+library	curve	set	setting	boxes	errors	boxes_with_misses	matches	missed	missed_at_end	missed_inside	contained_outside	contained_outside_cells	unordered	over_limit	most_ranges	read	wrong_cells	digest	message
+sfcurve	HilbertCurve2D	all16x16	default	18496	4335	14161	636804	142751	142751	4844	0	0	13405	0	17	546740	0	0dc7385f39b1db27	java.lang.IllegalArgumentException: start must be nonnegative and less than end.
+sfcurve	HilbertCurve2D	bursts	default	460	27	98	540914	309	309	263	0	0	406	0	49161	541081	0	f29f58a011992938	java.lang.IllegalArgumentException: start must be nonnegative and less than end.
+sfcurve	HilbertCurve2D	cities	CONTROL	460	27	129	746085	857	614	809	0	0	373	0	48300	746319	0	ab688333d87e23c2	java.lang.IllegalArgumentException: start must be nonnegative and less than end.
+sfcurve	HilbertCurve2D	cities	default	460	27	106	746085	607	607	559	0	0	393	0	48301	746601	0	ab688333d87e23c2	java.lang.IllegalArgumentException: start must be nonnegative and less than end.
+sfcurve	HilbertCurve2D	edges_aligned	default	23409	5184	18225	902500	176114	176114	0	0	0	17384	0	21	803776	0	78ae85d83a150f11	java.lang.IllegalArgumentException: start must be nonnegative and less than end.
+sfcurve	HilbertCurve2D	edges_random	default	23409	6248	17161	887364	199871	199871	23024	0	0	16718	0	21	824430	0	c59b4c8081af55c5	java.lang.IllegalArgumentException: start must be nonnegative and less than end.
+sfcurve	HilbertCurve2D	gps_tracks	default	460	35	109	146786	485	485	447	0	0	397	0	49320	147119	0	c695e57dcb32ec4f	java.lang.IllegalArgumentException: start must be nonnegative and less than end.
+sfcurve	HilbertCurve2D	roads	default	460	28	87	91240	116	116	67	0	0	394	0	9101	91202	0	3bc2e001868d57d8	java.lang.IllegalArgumentException: start must be nonnegative and less than end.
+sfcurve	HilbertCurve2D	sensor_grid	default	460	62	21	771716	1612	1612	110	0	0	358	0	7163	770974	0	8af637dcd1a34561	java.lang.IllegalArgumentException: start must be nonnegative and less than end.
+sfcurve	HilbertCurve2D	uniform	default	460	28	52	578790	81	81	28	0	0	401	0	50035	578773	0	954ac871166285b1	java.lang.IllegalArgumentException: start must be nonnegative and less than end.
+sfcurve	HilbertCurve2D corrected	all16x16	default	18496	0	0	665856	0	0	0	0	0	17565	0	21	692224	0	0dc7385f39b1db27	
+sfcurve	HilbertCurve2D corrected	bursts	default	460	0	0	540937	0	0	0	0	0	430	0	50068	541406	0	f29f58a011992938	
+sfcurve	HilbertCurve2D corrected	cities	CONTROL	460	0	73	746109	246	59	226	0	0	394	0	40959	747302	0	ab688333d87e23c2	
+sfcurve	HilbertCurve2D corrected	cities	default	460	0	0	746109	0	0	0	0	0	416	0	40960	747595	0	ab688333d87e23c2	
+sfcurve	HilbertCurve2D corrected	edges_aligned	default	23409	0	0	938961	0	0	0	0	0	22264	0	21	972196	0	78ae85d83a150f11	
+sfcurve	HilbertCurve2D corrected	edges_random	default	23409	0	0	938961	0	0	0	0	0	22045	0	21	1110916	0	c59b4c8081af55c5	
+sfcurve	HilbertCurve2D corrected	gps_tracks	default	460	0	0	146885	0	0	0	0	0	429	0	25334	148124	0	c695e57dcb32ec4f	
+sfcurve	HilbertCurve2D corrected	roads	default	460	0	0	91270	0	0	0	0	0	425	0	6995	91387	0	3bc2e001868d57d8	
+sfcurve	HilbertCurve2D corrected	sensor_grid	default	460	0	0	773396	0	0	0	0	0	423	0	6728	774570	0	8af637dcd1a34561	
+sfcurve	HilbertCurve2D corrected	uniform	default	460	0	0	578816	0	0	0	0	0	424	0	59207	578896	0	954ac871166285b1	
+sfcurve	Z2	all16x16	default	18496	0	0	665856	0	0	0	0	0	0	0	40	665856	0	78510c55d1950225	
+sfcurve	Z2	all16x16	max=1024	18496	0	0	665856	0	0	0	0	0	0	0	40	665856	0	78510c55d1950225	
+sfcurve	Z2	all16x16	max=16	18496	0	0	665856	0	0	0	0	0	0	0	16	840944	0	78510c55d1950225	
+sfcurve	Z2	all16x16	max=256	18496	0	0	665856	0	0	0	0	0	0	0	40	665856	0	78510c55d1950225	
+sfcurve	Z2	all16x16	max=64	18496	0	0	665856	0	0	0	0	0	0	0	36	665936	0	78510c55d1950225	
+sfcurve	Z2	all16x16	unbounded	18496	0	0	665856	0	0	0	0	0	0	0	40	665856	0	78510c55d1950225	
+sfcurve	Z2	bursts	default	460	0	0	540937	0	0	0	0	0	0	0	340	623713	0	240f0d887023fcdc	
+sfcurve	Z2	bursts	max=1024	460	0	0	540937	0	0	0	0	0	0	0	617	583388	0	240f0d887023fcdc	
+sfcurve	Z2	bursts	max=16	460	0	0	540937	0	0	0	0	0	0	0	16	1012072	0	240f0d887023fcdc	
+sfcurve	Z2	bursts	max=256	460	0	0	540937	0	0	0	0	0	0	0	169	636459	0	240f0d887023fcdc	
+sfcurve	Z2	bursts	max=64	460	0	0	540937	0	0	0	0	0	0	0	44	721341	0	240f0d887023fcdc	
+sfcurve	Z2	cities	CONTROL	460	0	48	746109	14290	33	14257	0	0	0	0	165	864843	0	53a6370d35771040	
+sfcurve	Z2	cities	default	460	0	0	746109	0	0	0	0	0	0	0	304	902223	0	53a6370d35771040	
+sfcurve	Z2	cities	max=1024	460	0	0	746109	0	0	0	0	0	0	0	778	826642	0	53a6370d35771040	
+sfcurve	Z2	cities	max=16	460	0	0	746109	0	0	0	0	0	0	0	13	1292432	0	53a6370d35771040	
+sfcurve	Z2	cities	max=256	460	0	0	746109	0	0	0	0	0	0	0	166	907829	0	53a6370d35771040	
+sfcurve	Z2	cities	max=64	460	0	0	746109	0	0	0	0	0	0	0	55	1046078	0	53a6370d35771040	
+sfcurve	Z2	edges_aligned	default	23409	0	0	972196	0	0	0	0	0	0	0	40	972196	0	6e7459940a4fd91e	
+sfcurve	Z2	edges_aligned	max=1024	23409	0	0	972196	0	0	0	0	0	0	0	40	972196	0	6e7459940a4fd91e	
+sfcurve	Z2	edges_aligned	max=16	23409	0	0	972196	0	0	0	0	0	0	0	16	1243360	0	6e7459940a4fd91e	
+sfcurve	Z2	edges_aligned	max=256	23409	0	0	972196	0	0	0	0	0	0	0	40	972196	0	6e7459940a4fd91e	
+sfcurve	Z2	edges_aligned	max=64	23409	0	0	972196	0	0	0	0	0	0	0	36	972375	0	6e7459940a4fd91e	
+sfcurve	Z2	edges_aligned	unbounded	23409	0	0	972196	0	0	0	0	0	0	0	40	972196	0	6e7459940a4fd91e	
+sfcurve	Z2	edges_random	default	23409	0	0	1181569	0	0	0	0	0	0	0	40	1181569	0	d9130f6c07f29539	
+sfcurve	Z2	edges_random	max=1024	23409	0	0	1181569	0	0	0	0	0	0	0	40	1181569	0	d9130f6c07f29539	
+sfcurve	Z2	edges_random	max=16	23409	0	0	1181569	0	0	0	0	0	0	0	16	1615295	0	d9130f6c07f29539	
+sfcurve	Z2	edges_random	max=256	23409	0	0	1181569	0	0	0	0	0	0	0	40	1181569	0	d9130f6c07f29539	
+sfcurve	Z2	edges_random	max=64	23409	0	0	1181569	0	0	0	0	0	0	0	36	1185073	0	d9130f6c07f29539	
+sfcurve	Z2	edges_random	unbounded	23409	0	0	1181569	0	0	0	0	0	0	0	40	1181569	0	d9130f6c07f29539	
+sfcurve	Z2	gps_tracks	default	460	0	0	146885	0	0	0	0	0	0	0	256	157069	0	de8e55913d1a93eb	
+sfcurve	Z2	gps_tracks	max=1024	460	0	0	146885	0	0	0	0	0	0	0	836	153164	0	de8e55913d1a93eb	
+sfcurve	Z2	gps_tracks	max=16	460	0	0	146885	0	0	0	0	0	0	0	16	211990	0	de8e55913d1a93eb	
+sfcurve	Z2	gps_tracks	max=256	460	0	0	146885	0	0	0	0	0	0	0	174	156248	0	de8e55913d1a93eb	
+sfcurve	Z2	gps_tracks	max=64	460	0	0	146885	0	0	0	0	0	0	0	53	170060	0	de8e55913d1a93eb	
+sfcurve	Z2	roads	default	460	0	0	91270	0	0	0	0	0	0	0	322	97240	0	a8da07263f53d1dc	
+sfcurve	Z2	roads	max=1024	460	0	0	91270	0	0	0	0	0	0	0	615	92189	0	a8da07263f53d1dc	
+sfcurve	Z2	roads	max=16	460	0	0	91270	0	0	0	0	0	0	0	16	125540	0	a8da07263f53d1dc	
+sfcurve	Z2	roads	max=256	460	0	0	91270	0	0	0	0	0	0	0	177	94154	0	a8da07263f53d1dc	
+sfcurve	Z2	roads	max=64	460	0	0	91270	0	0	0	0	0	0	0	64	100062	0	a8da07263f53d1dc	
+sfcurve	Z2	sensor_grid	default	460	0	0	773396	0	0	0	0	0	0	0	282	848310	0	363a398ae5717955	
+sfcurve	Z2	sensor_grid	max=1024	460	0	0	773396	0	0	0	0	0	0	0	702	783374	0	363a398ae5717955	
+sfcurve	Z2	sensor_grid	max=16	460	0	0	773396	0	0	0	0	0	0	0	13	1179080	0	363a398ae5717955	
+sfcurve	Z2	sensor_grid	max=256	460	0	0	773396	0	0	0	0	0	0	0	153	810220	0	363a398ae5717955	
+sfcurve	Z2	sensor_grid	max=64	460	0	0	773396	0	0	0	0	0	0	0	45	911998	0	363a398ae5717955	
+sfcurve	Z2	uniform	default	460	0	0	578816	0	0	0	0	0	0	0	304	604350	0	7b00d311888322b9	
+sfcurve	Z2	uniform	max=1024	460	0	0	578816	0	0	0	0	0	0	0	737	588437	0	7b00d311888322b9	
+sfcurve	Z2	uniform	max=16	460	0	0	578816	0	0	0	0	0	0	0	13	1164062	0	7b00d311888322b9	
+sfcurve	Z2	uniform	max=256	460	0	0	578816	0	0	0	0	0	0	0	238	620802	0	7b00d311888322b9	
+sfcurve	Z2	uniform	max=64	460	0	0	578816	0	0	0	0	0	0	0	54	726753	0	7b00d311888322b9	
+sfcurve	Z3	all8x8x8	default	46656	0	0	1728000	0	0	0	0	0	0	0	128	1728000	0	49dcaa5bb1293525	
+sfcurve	Z3	all8x8x8	max=1024	46656	0	0	1728000	0	0	0	0	0	0	0	128	1728000	0	49dcaa5bb1293525	
+sfcurve	Z3	all8x8x8	max=16	46656	0	0	1728000	0	0	0	0	0	0	1667	18	3310053	0	49dcaa5bb1293525	
+sfcurve	Z3	all8x8x8	max=256	46656	0	0	1728000	0	0	0	0	0	0	0	128	1728000	0	49dcaa5bb1293525	
+sfcurve	Z3	all8x8x8	max=64	46656	0	0	1728000	0	0	0	0	0	0	14	65	1863788	0	49dcaa5bb1293525	
+sfcurve	Z3	all8x8x8	unbounded	46656	0	0	1728000	0	0	0	0	0	0	0	128	1728000	0	49dcaa5bb1293525	
+sfcurve	Z3	bursts	default	460	0	0	259650	0	0	0	0	0	0	0	25440	338339	0	94aec1c0ddf620ea	
+sfcurve	Z3	bursts	max=1024	460	0	0	259650	0	0	0	0	0	0	3	1026	385548	0	94aec1c0ddf620ea	
+sfcurve	Z3	bursts	max=16	460	0	0	259650	0	0	0	0	0	0	33	18	920051	0	94aec1c0ddf620ea	
+sfcurve	Z3	bursts	max=256	460	0	0	259650	0	0	0	0	0	0	16	258	448499	0	94aec1c0ddf620ea	
+sfcurve	Z3	bursts	max=64	460	0	0	259650	0	0	0	0	0	0	17	66	577112	0	94aec1c0ddf620ea	
+sfcurve	Z3	cities	CONTROL	460	0	59	129749	1881	38	1843	0	0	0	13	257	289783	0	eb66eab13f47d955	
+sfcurve	Z3	cities	default	460	0	0	129749	0	0	0	0	0	0	0	12665	186792	0	eb66eab13f47d955	
+sfcurve	Z3	cities	max=1024	460	0	0	129749	0	0	0	0	0	0	8	1026	237590	0	eb66eab13f47d955	
+sfcurve	Z3	cities	max=16	460	0	0	129749	0	0	0	0	0	0	28	18	591196	0	eb66eab13f47d955	
+sfcurve	Z3	cities	max=256	460	0	0	129749	0	0	0	0	0	0	22	258	298539	0	eb66eab13f47d955	
+sfcurve	Z3	cities	max=64	460	0	0	129749	0	0	0	0	0	0	15	66	375387	0	eb66eab13f47d955	
+sfcurve	Z3	gps_tracks	default	460	0	0	62489	0	0	0	0	0	0	0	12566	77627	0	6df3cd48d6230ca2	
+sfcurve	Z3	gps_tracks	max=1024	460	0	0	62489	0	0	0	0	0	0	8	1026	70086	0	6df3cd48d6230ca2	
+sfcurve	Z3	gps_tracks	max=16	460	0	0	62489	0	0	0	0	0	0	46	18	114552	0	6df3cd48d6230ca2	
+sfcurve	Z3	gps_tracks	max=256	460	0	0	62489	0	0	0	0	0	0	20	258	75325	0	6df3cd48d6230ca2	
+sfcurve	Z3	gps_tracks	max=64	460	0	0	62489	0	0	0	0	0	0	22	66	88395	0	6df3cd48d6230ca2	
+sfcurve	Z3	roads	default	460	0	0	5537	0	0	0	0	0	0	0	13485	8894	0	366f10439a5a654b	
+sfcurve	Z3	roads	max=1024	460	0	0	5537	0	0	0	0	0	0	13	1026	6790	0	366f10439a5a654b	
+sfcurve	Z3	roads	max=16	460	0	0	5537	0	0	0	0	0	0	30	18	35367	0	366f10439a5a654b	
+sfcurve	Z3	roads	max=256	460	0	0	5537	0	0	0	0	0	0	23	258	8364	0	366f10439a5a654b	
+sfcurve	Z3	roads	max=64	460	0	0	5537	0	0	0	0	0	0	30	66	13767	0	366f10439a5a654b	
+sfcurve	Z3	sensor_grid	default	460	0	0	373122	0	0	0	0	0	0	0	19518	432843	0	478952fddc313a05	
+sfcurve	Z3	sensor_grid	max=1024	460	0	0	373122	0	0	0	0	0	0	3	1026	437422	0	478952fddc313a05	
+sfcurve	Z3	sensor_grid	max=16	460	0	0	373122	0	0	0	0	0	0	24	18	774974	0	478952fddc313a05	
+sfcurve	Z3	sensor_grid	max=256	460	0	0	373122	0	0	0	0	0	0	14	258	489197	0	478952fddc313a05	
+sfcurve	Z3	sensor_grid	max=64	460	0	0	373122	0	0	0	0	0	0	25	66	570745	0	478952fddc313a05	
+sfcurve	Z3	uniform	default	460	0	0	226204	0	0	0	0	0	0	0	21298	241181	0	6e7d54aa09f34fee	
+sfcurve	Z3	uniform	max=1024	460	0	0	226204	0	0	0	0	0	0	11	1026	319615	0	6e7d54aa09f34fee	
+sfcurve	Z3	uniform	max=16	460	0	0	226204	0	0	0	0	0	0	24	18	981960	0	6e7d54aa09f34fee	
+sfcurve	Z3	uniform	max=256	460	0	0	226204	0	0	0	0	0	0	18	258	402678	0	6e7d54aa09f34fee	
+sfcurve	Z3	uniform	max=64	460	0	0	226204	0	0	0	0	0	0	23	66	611151	0	6e7d54aa09f34fee	
+sfcurve	ZCurve2D	all16x16	default	18496	0	0	665856	0	0	0	0	0	0	0	40	665856	0	e12f52f7bf9e6225	
+sfcurve	ZCurve2D	all16x16	recurse=32	18496	0	0	665856	0	0	0	0	0	0	0	40	665856	0	e12f52f7bf9e6225	
+sfcurve	ZCurve2D	bursts	default	460	0	0	540937	0	0	0	75	0	0	0	340	623760	0	3af1883a56362d38	
+sfcurve	ZCurve2D	bursts	recurse=32	460	0	0	540937	0	0	0	537	0	0	0	107346	541474	0	3af1883a56362d38	
+sfcurve	ZCurve2D	cities	CONTROL	460	0	93	746109	15046	116	14997	329	0	0	0	243	865988	0	8c3a2187ad9e341e	
+sfcurve	ZCurve2D	cities	default	460	0	0	746109	0	0	0	361	0	0	0	244	902423	0	8c3a2187ad9e341e	
+sfcurve	ZCurve2D	cities	recurse=32	460	0	0	746109	0	0	0	1458	0	0	0	105432	747567	0	8c3a2187ad9e341e	
+sfcurve	ZCurve2D	edges_aligned	default	23409	0	0	938961	0	0	0	0	0	0	0	46	938961	0	bff90f196a3b103f	
+sfcurve	ZCurve2D	edges_aligned	recurse=32	23409	0	0	938961	0	0	0	0	0	0	0	46	938961	0	bff90f196a3b103f	
+sfcurve	ZCurve2D	edges_random	default	23409	0	0	938961	0	0	0	224129	0	0	0	46	1163090	0	ab36adcb76d0059a	
+sfcurve	ZCurve2D	edges_random	recurse=32	23409	0	0	938961	0	0	0	224129	0	0	0	46	1163090	0	ab36adcb76d0059a	
+sfcurve	ZCurve2D	gps_tracks	default	460	0	0	146885	0	0	0	1008	0	0	0	253	157663	0	ac7a11cb6597d1eb	
+sfcurve	ZCurve2D	gps_tracks	recurse=32	460	0	0	146885	0	0	0	1274	0	0	0	47885	148159	0	ac7a11cb6597d1eb	
+sfcurve	ZCurve2D	roads	default	460	0	0	91270	0	0	0	46	0	0	0	322	97254	0	ba2ea04c18df56ad	
+sfcurve	ZCurve2D	roads	recurse=32	460	0	0	91270	0	0	0	101	0	0	0	17542	91371	0	ba2ea04c18df56ad	
+sfcurve	ZCurve2D	sensor_grid	default	460	0	0	773396	0	0	0	8	0	0	0	282	848324	0	1951433875b58edd	
+sfcurve	ZCurve2D	sensor_grid	recurse=32	460	0	0	773396	0	0	0	1404	0	0	0	17085	774800	0	1951433875b58edd	
+sfcurve	ZCurve2D	uniform	default	460	0	0	578816	0	0	0	1	0	0	0	304	604927	0	9b886ef70743216e	
+sfcurve	ZCurve2D	uniform	recurse=32	460	0	0	578816	0	0	0	76	0	0	0	96718	578892	0	9b886ef70743216e	

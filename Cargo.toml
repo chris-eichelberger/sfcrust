@@ -5,6 +5,7 @@ edition = "2021"
 rust-version = "1.75"
 license = "Apache-2.0"
 description = "Space-filling curves (Z-order, compact Hilbert, row-major, Peano, XZ) with composition, range planning and skip-scan."
+exclude = ["/benchmarks"]
 
 [workspace]
 members = ["ffi"]

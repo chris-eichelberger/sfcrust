@@ -1,0 +1,12 @@
+[package]
+name = "sfcurve-comparison"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Compares this crate with LocationTech SFCurve. See ../README.md."
+
+[dependencies]
+sfcurve = { path = "../../.." }
+
+# Not part of the main workspace, so that nothing here is built or tested with the crate.
+[workspace]

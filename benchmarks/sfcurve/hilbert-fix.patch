@@ -1,0 +1,29 @@
+Makes HilbertCurve2D.toRanges in SFCurve (commit 8d993bb) return ranges that cover the whole box.
+
+The library uzaygezen leaves out the end of a range. So the box's last row and column need 1 added on the way in, and
+the ends of ranges need 1 taken off on the way out. To apply it, run `git apply hilbert-fix.patch` in SFCurve's folder.
+
+diff --git a/hilbert/src/main/scala/org/locationtech/sfcurve/hilbert/HilbertCurve2D.scala b/hilbert/src/main/scala/org/locationtech/sfcurve/hilbert/HilbertCurve2D.scala
+index 9feb6e4..b7640a0 100644
+--- a/hilbert/src/main/scala/org/locationtech/sfcurve/hilbert/HilbertCurve2D.scala
++++ b/hilbert/src/main/scala/org/locationtech/sfcurve/hilbert/HilbertCurve2D.scala
+@@ -98,8 +98,8 @@ class HilbertCurve2D(resolution: Int) extends SpaceFillingCurve2D {
+     val maxNormalizedLongitude = getNormalizedLongitude(xmax)
+     val maxNormalizedLatitude  = getNormalizedLatitude(ymax) 
+ 
+-    region.add(LongRange.of(minNormalizedLongitude,maxNormalizedLongitude))
+-    region.add(LongRange.of(minNormalizedLatitude,maxNormalizedLatitude))
++    region.add(LongRange.of(minNormalizedLongitude,maxNormalizedLongitude + 1))
++    region.add(LongRange.of(minNormalizedLatitude,maxNormalizedLatitude + 1))
+ 
+     val zero = new LongContent(0L)
+     val LongRangeIDFunction: Function[LongRange, LongRange] = Functions.identity()
+@@ -134,7 +134,7 @@ class HilbertCurve2D(resolution: Int) extends SpaceFillingCurve2D {
+       val start = range.getStart.asInstanceOf[Long]
+       val end   = range.getEnd.asInstanceOf[Long]
+       val contained = l.isPotentialOverSelectivity
+-      result = IndexRange(start, end, contained) :: result
++      result = IndexRange(start, end - 1, contained) :: result
+     }
+     result
+   }

@@ -35,6 +35,10 @@ Status: version 0.2.0. The API may change before 1.0.
 New to these curves? [Choosing a layout](#choosing-a-layout) matches common
 kinds of data and queries to curves that suit them.
 
+Using SFCurve, or choosing between the two?
+[Compared with SFCurve](docs/sfcurve-comparison.md) has timings of both, why they
+differ, and what that means in practice.
+
 ## Who wrote this
 
 Most of the code here, with its tests, was written by
@@ -762,9 +766,21 @@ available from `sfc_last_error()`.
 | `RangeComputeHints` | `RangeComputeHints` |
 | `Z2`, `Z3` | `Z2`, `Z3` |
 
-The API has the same shape, but index values are **not** bit-identical to
-SFCurve's, so data indexed with one cannot be queried with the other. The
-default containment semantics also differ (see [Containment](#containment)).
+The API has the same shape, but the longitude/latitude curves give index values
+that are **not** bit-identical to SFCurve's, so data indexed with one cannot be
+queried with the other. Only raw `Z2` and `Z3` values are the same. The default
+containment semantics also differ (see [Containment](#containment)).
+
+[Compared with SFCurve](docs/sfcurve-comparison.md) times both libraries and
+explains the differences. The code and raw results are in
+[`benchmarks/sfcurve`](benchmarks/sfcurve/README.md). In short:
+
+- Hilbert is 8 to 14 times faster here. SFCurve is faster for points on
+  `ZCurve2D`: 1.3 times to encode, and almost 5 times to decode.
+- With the same range limit, the default planner here takes 5 to 10 times as
+  long as SFCurve's, and its plans read less. On raw curves, `Phase1` is as fast
+  as SFCurve or faster.
+- SFCurve's Hilbert queries can miss records.
 
 The composition model draws on [sfcs](https://github.com/cne1x/sfcs).
 
@@ -800,7 +816,8 @@ src/geo.rs      SFCurve-style 2-D API
 ffi/            C ABI, JNI and the spec parser (the only unsafe code)
 bindings/       Python and Java packages and their tests
 examples/       benchmarks, and the measurements in "Choosing a layout"
-docs/images/    the images in this file
+benchmarks/     the comparison with SFCurve: code and results
+docs/           the page about that comparison, and the images in this file
 tests/          public-API integration tests
 ```
 
