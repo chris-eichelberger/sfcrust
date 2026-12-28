@@ -28,15 +28,36 @@ blender -b --factory-startup --python scene.py -- --curve hilbert --still 1 900 
 
 `--save scene.blend` saves the scene, to open in Blender.
 
+## Compare ten curves
+
+```bash
+./composite.sh                             # makes out/composite.mp4
+```
+
+This makes one 4K (3840 x 2160) video with ten panels that run in step: row-major,
+Z-order, Hilbert, Peano and hexagon above; Gosper, dragon, twin dragon, triangle
+and Sierpiński below. Each panel is rendered at its full size, not scaled. It
+takes `JOBS` and the options below, except `--size`, and it too picks up where it
+was interrupted. Once the panels are rendered, this makes a 4K picture of one frame:
+
+```bash
+blender -b --factory-startup --python composite.py -- --still 900
+```
+
+All panels have about 500 cells but three: Peano has 729, and hexagon and Gosper
+have 203, as their next size is 1,307.
+
 ## Choosing the curve
 
 | `--curve` | |
 |---|---|
 | `zorder`, `hilbert`, `rowmajor` | 32 x 16 cells; `--bits 3` for 16 x 8, `--bits 5` for 64 x 32 |
 | `peano` | 27 x 27 cells, as it needs powers of three |
-| `gosper` | 203 hexagons; `--bits 5` for 1,307 |
+| `gosper`, `hexagon` | 203 hexagons; `--bits 5` for 1,307 |
+| `dragon`, `twindragon` | 495 and 506 squares, in dragon-shaped groups |
+| `triangle`, `sierpinski` | 528 and 512 triangles |
 | `"h(lat:-90:90:2^4, lon:-180:180:2^4)"` | any `z`, `h`, `r` or `p` spec with exactly the dimensions `lon` and `lat` |
-| `"sierpinski(9, lon:-180:180:2^14, lat:-90:90:2^14)"` | the other tile curves: `hexagon`, `twindragon`, `dragon`, `triangle` |
+| `"sierpinski(9, lon:-180:180:2^14, lat:-90:90:2^14)"` | the tile curves above, with any number of levels |
 | `my-order.csv` | any order: one `column,row` per line, from 0, with row 0 in the south |
 
 `--title` changes the caption. `python3 cells.py` counts each curve's jumps:

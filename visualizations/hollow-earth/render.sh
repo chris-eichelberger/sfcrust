@@ -3,6 +3,7 @@
 #   ./render.sh hilbert --curve hilbert
 # Splits the frames among JOBS Blenders (default 3), then joins them into
 # out/NAME.mp4. Run it again after an interruption to finish the rest.
+# With FRAMES_ONLY=1, it stops short of the video.
 set -euo pipefail
 cd "$(dirname "$0")"
 name=${1:?usage: ./render.sh NAME [scene.py options]}; shift
@@ -36,6 +37,7 @@ done
 for pid in "${pids[@]}"; do
   wait "$pid" || { echo "a render failed; see $frames_dir/job*.log" >&2; exit 1; }
 done
+[[ -z ${FRAMES_ONLY:-} ]] || exit 0
 run "$@" --out "$frames_dir" --encode "out/$name.mp4" > "$frames_dir/encode.log" 2>&1 ||
   { echo "encoding failed; see $frames_dir/encode.log" >&2; exit 1; }
 echo "out/$name.mp4"

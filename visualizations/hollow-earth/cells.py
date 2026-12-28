@@ -31,6 +31,10 @@ def _binary(letter):
     return lambda bits: f"{letter}(lon:-180:180:2^{bits + 1}, lat:-90:90:2^{bits})"
 
 
+def _tiles(name, levels):
+    return lambda bits: f"{name}({max(1, levels(bits))}, lon:-180:180:2^14, lat:-90:90:2^14)"
+
+
 PRESETS = {
     "zorder": ("Z-order curve", _binary("z")),
     "hilbert": ("Hilbert curve", _binary("h")),
@@ -38,7 +42,13 @@ PRESETS = {
     # powers of three: 27 x 27 stands in for 4 bits, 9 x 9 for 3
     "peano": ("Peano curve", lambda bits: "p(lon:-180:180:3^{0}, lat:-90:90:3^{0})".format(max(1, bits - 1))),
     # levels of sevenfold hexagons: 203 of them on the map for 4 bits
-    "gosper": ("Gosper curve", lambda bits: f"gosper({max(1, bits - 1)}, lon:-180:180:2^14, lat:-90:90:2^14)"),
+    "gosper": ("Gosper curve", _tiles("gosper", lambda bits: bits - 1)),
+    "hexagon": ("Hexagon order", _tiles("hexagon", lambda bits: bits - 1)),
+    # and of the rest, about as many as there are boxes
+    "dragon": ("Dragon curve", _tiles("dragon", lambda bits: 2 * bits + 4)),
+    "twindragon": ("Twin dragon order", _tiles("twindragon", lambda bits: 2 * bits + 4)),
+    "triangle": ("Triangle order", _tiles("triangle", lambda bits: bits + 1)),
+    "sierpinski": ("Sierpiński curve", _tiles("sierpinski", lambda bits: 2 * bits + 1)),
 }
 
 

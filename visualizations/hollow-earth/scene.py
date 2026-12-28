@@ -38,7 +38,7 @@ RAMP = [(0.0, "35d0ff"), (0.35, "7a7cff"), (0.7, "ff4fb0"), (1.0, "ffb52e")]
 
 def parse():
     p = argparse.ArgumentParser(prog="scene.py")
-    p.add_argument("--curve", default="zorder", help="zorder, hilbert, rowmajor, peano, gosper, a .csv file or an sfcurve spec")
+    p.add_argument("--curve", default="zorder", help=f"{', '.join(cells.PRESETS)}, a .csv file or an sfcurve spec")
     p.add_argument("--bits", type=int, default=4, help="latitude bits for the presets (4: 32 x 16 cells)")
     p.add_argument("--title", help="caption, if not the preset's")
     p.add_argument("--seconds", type=float, default=60)
@@ -51,6 +51,7 @@ def parse():
     p.add_argument("--relief", type=float, default=15, help="vertical exaggeration; 0 for a smooth globe")
     p.add_argument("--size", default="1920x1080")
     p.add_argument("--samples", type=int, default=32)
+    p.add_argument("--panel", action="store_true", help="a tall panel for composite.sh: closer, and without the credits")
     p.add_argument("--still", type=int, nargs="+", metavar="FRAME", help="render only these frames")
     p.add_argument("--range", type=int, nargs=2, metavar=("FIRST", "LAST"), help="render only this part")
     p.add_argument("--out", type=Path, default=HERE / "out" / "frames")
@@ -621,7 +622,7 @@ def build(args):
     curve_object(globe, ups, times, travel * frames, base, gain, radius, mat)
 
     lens = bpy.data.cameras.new("Camera")
-    lens.lens = 50
+    lens.lens = 60 if args.panel else 50
     camera = put("Camera", lens)
     away = direction(0, 18)
     camera.location = away * CAMERA
@@ -636,10 +637,15 @@ def build(args):
     sky()
 
     width, height = map(int, args.size.split("x"))
-    edge, foot = 0.36 * 0.96, -0.36 * height / width * 0.94
-    caption(camera, title, 0.017, -edge, foot + 0.016, "LEFT", "f2f5fa")
-    caption(camera, layout.note, 0.0095, -edge, foot, "LEFT", "b4bfd0")
-    caption(camera, CREDIT.replace("   |   ", "\n"), 0.0058, edge, foot + 0.0145, "RIGHT", "96a2b5")
+    if args.panel:  # the lens spans the longer side, the height
+        foot = -18 / lens.lens * 0.93
+        caption(camera, title, 0.032, 0, foot + 0.026, "CENTER", "f2f5fa")
+        caption(camera, layout.note, 0.018, 0, foot, "CENTER", "b4bfd0")
+    else:
+        edge, foot = 0.36 * 0.96, -0.36 * height / width * 0.94
+        caption(camera, title, 0.017, -edge, foot + 0.016, "LEFT", "f2f5fa")
+        caption(camera, layout.note, 0.0095, -edge, foot, "LEFT", "b4bfd0")
+        caption(camera, CREDIT.replace("   |   ", "\n"), 0.0058, edge, foot + 0.0145, "RIGHT", "96a2b5")
 
     render = scene.render
     render.engine = "BLENDER_EEVEE"
