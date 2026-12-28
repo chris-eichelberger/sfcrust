@@ -12,7 +12,7 @@
 use crate::bits::{gray, gray_inverse, low_mask, rotl, rotr, shl, shr, trailing_set_bits};
 use crate::curve::{check_index, check_len, check_point, validate_precisions, Curve, CurveFamily, OrdinalBox};
 use crate::error::Result;
-use crate::planner::{self, Decompose, Node};
+use crate::planner::{self, Corner, Decompose, Node};
 use crate::range::{IndexRange, RangeComputeHints};
 use crate::tree::{self, IndexTree, Region, Section};
 
@@ -369,17 +369,17 @@ impl Decompose for CompactHilbertCurve {
         self.total
     }
 
-    fn root(&self) -> Node<Self::State> {
+    fn root<C: Corner>(&self) -> Node<Self::State, C> {
         Node {
-            lo: vec![0; self.precisions.len()],
-            hi: self.precisions.iter().map(|&m| low_mask(m)).collect(),
+            lo: C::new(self.precisions.iter().map(|_| 0)),
+            hi: C::new(self.precisions.iter().map(|&m| low_mask(m))),
             lower: 0,
             free_bits: self.total,
             state: (Frame::ORIGIN, self.levels()),
         }
     }
 
-    fn split(&self, node: &Node<Self::State>, out: &mut Vec<Node<Self::State>>) {
+    fn split<C: Corner>(&self, node: &Node<Self::State, C>, out: &mut Vec<Node<Self::State, C>>) {
         let n = self.n();
         let (frame, unresolved) = node.state;
         let level = unresolved - 1;
@@ -392,8 +392,8 @@ impl Decompose for CompactHilbertCurve {
             let mut lo = node.lo.clone();
             let mut hi = node.hi.clone();
             for j in (0..self.precisions.len()).filter(|&j| (active >> j) & 1 == 1) {
-                lo[j] |= ((bits >> j) & 1) << level;
-                hi[j] = lo[j] | low_mask(level);
+                lo.as_mut()[j] |= ((bits >> j) & 1) << level;
+                hi.as_mut()[j] = lo.as_ref()[j] | low_mask(level);
             }
             out.push(Node {
                 lo,

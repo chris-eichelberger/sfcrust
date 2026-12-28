@@ -7,7 +7,7 @@
 //! halves a box along exactly one dimension.
 
 use crate::bits::low_mask;
-use crate::planner::{Decompose, Node};
+use crate::planner::{Corner, Decompose, Node};
 use crate::tree::{self, Section};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,25 +68,25 @@ impl Decompose for BitSchedule {
         self.steps.len() as u32
     }
 
-    fn root(&self) -> Node<usize> {
+    fn root<C: Corner>(&self) -> Node<usize, C> {
         Node {
-            lo: vec![0; self.precisions.len()],
-            hi: self.precisions.iter().map(|&m| low_mask(m)).collect(),
+            lo: C::new(self.precisions.iter().map(|_| 0)),
+            hi: C::new(self.precisions.iter().map(|&m| low_mask(m))),
             lower: 0,
             free_bits: self.index_bits(),
             state: 0,
         }
     }
 
-    fn split(&self, node: &Node<usize>, out: &mut Vec<Node<usize>>) {
+    fn split<C: Corner>(&self, node: &Node<usize, C>, out: &mut Vec<Node<usize, C>>) {
         let (j, b) = self.steps[node.state];
         let free_bits = node.free_bits - 1;
 
         let mut low = Node { free_bits, state: node.state + 1, ..node.clone() };
-        low.hi[j] &= !(1 << b);
+        low.hi.as_mut()[j] &= !(1 << b);
 
         let mut high = Node { free_bits, state: node.state + 1, ..node.clone() };
-        high.lo[j] |= 1 << b;
+        high.lo.as_mut()[j] |= 1 << b;
         high.lower |= 1 << free_bits;
 
         out.push(low);
